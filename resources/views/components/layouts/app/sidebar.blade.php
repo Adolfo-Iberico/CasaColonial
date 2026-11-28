@@ -46,12 +46,12 @@
                     </flux:navlist.group>
                 @endif
 
-                @if (auth()->user()->hasPermission('inventory.view') || auth()->user()->hasPermission('recipes.manage') || auth()->user()->hasPermission('purchases.manage'))
+                @if (auth()->user()->hasPermission('inventory.view') || auth()->user()->hasPermission('recipes.view') || auth()->user()->hasPermission('purchases.manage'))
                     <flux:navlist.group :heading="__('Inventario y compras')" class="grid">
                         @if (auth()->user()->hasPermission('inventory.view'))
                             <flux:navlist.item icon="archive-box" :href="route('admin.inventory.index')" :current="request()->routeIs('admin.inventory.*')" wire:navigate>{{ __('Inventario') }}</flux:navlist.item>
                         @endif
-                        @if (auth()->user()->hasPermission('recipes.manage'))
+                        @if (auth()->user()->hasPermission('recipes.view'))
                             <flux:navlist.item icon="clipboard-document-list" :href="route('admin.recipes.index')" :current="request()->routeIs('admin.recipes.*')" wire:navigate>{{ __('Recetas') }}</flux:navlist.item>
                         @endif
                         @if (auth()->user()->hasPermission('purchases.manage'))

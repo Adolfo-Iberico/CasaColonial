@@ -236,12 +236,14 @@ class InventoryWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('comandas.index'));
         $order = Order::with('items')->firstOrFail();
+        $order->items->first()->update(['status' => 'preparing']);
+        $order->update(['status' => 'preparing']);
         $this->assertEquals(1.9, (float) $ingredient->fresh()->stock_quantity);
         $this->actingAs($waiter)
             ->get(route('comandas.index'))
             ->assertOk()
             ->assertSee('Agregar productos')
-            ->assertSee('Anular comanda');
+            ->assertDontSee('Anular comanda');
 
         $this->actingAs($waiter)
             ->post(route('comandas.orders.items.store', $order), [
@@ -253,7 +255,7 @@ class InventoryWorkflowTest extends TestCase
         $addedItem = $order->items()->where('product_id', $secondProduct->id)->firstOrFail();
         $this->assertEquals(1.7, (float) $ingredient->fresh()->stock_quantity);
         $this->assertSame('17.00', $order->total);
-        $this->assertSame('pending', $order->status);
+        $this->assertSame('preparing', $order->status);
         $this->assertSame('Pan de prueba x1, Empanada x1', $order->nombre_plato);
         $this->assertDatabaseCount('stock_movements', 2);
 
@@ -326,11 +328,18 @@ class InventoryWorkflowTest extends TestCase
             ->post(route('comandas.orders.items.cancel', [$order, $item]), ['reason' => 'Reintento'])
             ->assertSessionHasErrors('item');
         $this->assertEquals(0.9, (float) $ingredient->fresh()->stock_quantity);
+
+        $lastItem = $order->items()->where('status', '!=', 'cancelled')->firstOrFail();
+        $this->actingAs($waiter)
+            ->post(route('comandas.orders.items.cancel', [$order, $lastItem]), ['reason' => 'Anulación'])
+            ->assertForbidden();
+        $this->assertEquals(0.9, (float) $ingredient->fresh()->stock_quantity);
     }
 
     public function test_cancelling_an_order_reverses_all_active_items_and_preserves_audit_history(): void
     {
         $waiter = User::factory()->create(['role' => 'waiter']);
+        $cashier = User::factory()->create(['role' => 'cashier_bar']);
         $ingredient = $this->createIngredient('Leche', 'L', '2.000');
         $firstProduct = $this->createProduct();
         $secondProduct = Product::create([
@@ -359,6 +368,10 @@ class InventoryWorkflowTest extends TestCase
         $this->assertEquals(1.65, (float) $ingredient->fresh()->stock_quantity);
 
         $this->actingAs($waiter)
+            ->post(route('comandas.orders.cancel', $order), ['reason' => 'No autorizado'])
+            ->assertForbidden();
+
+        $this->actingAs($cashier)
             ->post(route('comandas.orders.cancel', $order), ['reason' => 'Cliente canceló el pedido'])
             ->assertRedirect(route('comandas.index'));
 
@@ -366,7 +379,7 @@ class InventoryWorkflowTest extends TestCase
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'status' => 'cancelled',
-            'cancelled_by' => $waiter->id,
+            'cancelled_by' => $cashier->id,
             'cancellation_reason' => 'Cliente canceló el pedido',
         ]);
         $this->assertDatabaseCount('stock_movements', 4);
@@ -374,30 +387,119 @@ class InventoryWorkflowTest extends TestCase
 
         $this->actingAs($waiter)
             ->post(route('comandas.orders.cancel', $order), ['reason' => 'Reintento'])
-            ->assertSessionHasErrors('order');
+            ->assertForbidden();
         $this->assertEquals(2.0, (float) $ingredient->fresh()->stock_quantity);
         $this->assertDatabaseCount('stock_movements', 4);
     }
 
-    public function test_cooks_and_bakers_can_manage_inventory_and_recipes_but_waiters_cannot(): void
+    public function test_prepared_item_cancellation_records_waste_without_restoring_stock(): void
+    {
+        $waiter = User::factory()->create(['role' => 'waiter']);
+        $cashier = User::factory()->create(['role' => 'cashier_bar']);
+        $ingredient = $this->createIngredient('Café', 'kg', '1.000');
+        $product = $this->createProduct();
+        Recipe::create([
+            'product_id' => $product->id,
+            'ingredient_id' => $ingredient->id,
+            'quantity' => '100',
+            'unit' => 'g',
+        ]);
+        $this->actingAs($waiter)->post(route('comandas.orders.store'), [
+            'service_type' => 'takeaway',
+            'items' => [$product->id => 1],
+        ])->assertRedirect(route('comandas.index'));
+
+        $order = Order::with('items')->firstOrFail();
+        $item = $order->items->first();
+        $item->update(['status' => 'preparing']);
+        $order->update(['status' => 'preparing']);
+        $this->assertEquals(0.9, (float) $ingredient->fresh()->stock_quantity);
+
+        $this->actingAs($waiter)
+            ->post(route('comandas.orders.items.cancel', [$order, $item]), [
+                'reason' => 'Intento de anulación desde salón',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($cashier)
+            ->post(route('comandas.orders.items.cancel', [$order, $item]), [
+                'reason' => 'Preparación descartada',
+            ])
+            ->assertRedirect(route('comandas.index'));
+
+        $this->assertEquals(0.9, (float) $ingredient->fresh()->stock_quantity);
+        $this->assertDatabaseHas('stock_movements', [
+            'order_item_id' => $item->id,
+            'type' => 'waste',
+            'quantity' => '-0.100',
+            'recorded_by' => $cashier->id,
+            'notes' => 'Merma por anulación: Preparación descartada',
+        ]);
+        $this->assertDatabaseMissing('stock_movements', [
+            'order_item_id' => $item->id,
+            'type' => 'sale_reversal',
+        ]);
+    }
+
+    public function test_delivered_orders_cannot_be_cancelled_by_item_or_order(): void
+    {
+        $waiter = User::factory()->create(['role' => 'waiter']);
+        $cashier = User::factory()->create(['role' => 'cashier_bar']);
+        $ingredient = $this->createIngredient('Harina', 'kg', '1.000');
+        $product = $this->createProduct();
+        Recipe::create([
+            'product_id' => $product->id,
+            'ingredient_id' => $ingredient->id,
+            'quantity' => '100',
+            'unit' => 'g',
+        ]);
+        $this->actingAs($waiter)->post(route('comandas.orders.store'), [
+            'service_type' => 'takeaway',
+            'items' => [$product->id => 1],
+        ])->assertRedirect(route('comandas.index'));
+
+        $order = Order::with('items')->firstOrFail();
+        $item = $order->items->first();
+        $item->update(['status' => 'ready']);
+        $order->update(['status' => 'served']);
+
+        $this->actingAs($cashier)
+            ->post(route('comandas.orders.items.cancel', [$order, $item]), ['reason' => 'Entrega realizada'])
+            ->assertSessionHasErrors('order');
+        $this->actingAs($cashier)
+            ->post(route('comandas.orders.cancel', $order), ['reason' => 'Entrega realizada'])
+            ->assertSessionHasErrors('order');
+
+        $this->assertEquals(0.9, (float) $ingredient->fresh()->stock_quantity);
+        $this->assertDatabaseHas('order_items', ['id' => $item->id, 'status' => 'ready']);
+        $this->assertDatabaseMissing('stock_movements', ['order_item_id' => $item->id, 'type' => 'waste']);
+    }
+
+    public function test_kitchen_roles_can_view_inventory_and_recipes_and_record_waste_only(): void
     {
         $cook = User::factory()->create(['role' => 'cook']);
         $baker = User::factory()->create(['role' => 'baker_pastry']);
         $waiter = User::factory()->create(['role' => 'waiter']);
+        $cashier = User::factory()->create(['role' => 'cashier_bar']);
+        $ingredient = $this->createIngredient('Leche', 'L', '2.000');
 
         $this->actingAs($cook)
             ->get(route('admin.inventory.index'))
             ->assertOk()
-            ->assertSee('Inventario de insumos');
+            ->assertSee('Inventario de insumos')
+            ->assertSee('Registrar merma')
+            ->assertDontSee('Registrar ajuste')
+            ->assertDontSee('Agregar insumo');
 
         $this->actingAs($baker)
             ->get(route('admin.recipes.index'))
             ->assertOk()
-            ->assertSee('Recetas y escandallos');
+            ->assertSee('Recetas y escandallos')
+            ->assertDontSee('Guardar');
 
         $this->actingAs($baker)
             ->get(route('admin.compra.index'))
-            ->assertOk();
+            ->assertForbidden();
 
         $this->actingAs($waiter)
             ->get(route('admin.inventory.index'))
@@ -406,15 +508,51 @@ class InventoryWorkflowTest extends TestCase
         $this->actingAs($waiter)
             ->get(route('admin.recipes.index'))
             ->assertForbidden();
+
+        $this->actingAs($cook)
+            ->post(route('admin.inventory.ingredients.adjustments.store', $ingredient), [
+                'quantity' => '1',
+                'unit' => 'L',
+                'notes' => 'Ajuste no autorizado',
+            ])
+            ->assertForbidden();
+        $this->actingAs($cook)
+            ->post(route('admin.inventory.ingredients.waste.store', $ingredient), [
+                'quantity' => '0.5',
+                'unit' => 'L',
+                'notes' => 'Leche vencida',
+            ])
+            ->assertRedirect(route('admin.inventory.index'));
+        $this->assertEquals(1.5, (float) $ingredient->fresh()->stock_quantity);
+
+        $this->actingAs($cashier)
+            ->post(route('admin.inventory.ingredients.adjustments.store', $ingredient), [
+                'quantity' => '0.5',
+                'unit' => 'L',
+                'notes' => 'Conteo autorizado',
+            ])
+            ->assertRedirect(route('admin.inventory.index'));
+        $this->assertEquals(2.0, (float) $ingredient->fresh()->stock_quantity);
+
+        $this->actingAs($cook)
+            ->post(route('admin.recipes.ingredients.store', $this->createProduct()), [
+                'ingredient_id' => $ingredient->id,
+                'quantity' => '100',
+                'unit' => 'ml',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($cashier)->get(route('admin.compra.index'))->assertOk();
+        $this->actingAs($cashier)->get(route('admin.recipes.index'))->assertOk();
     }
 
     public function test_recipe_editor_rejects_units_from_another_measurement_dimension(): void
     {
-        $cook = User::factory()->create(['role' => 'cook']);
+        $cashier = User::factory()->create(['role' => 'cashier_bar']);
         $ingredient = $this->createIngredient('Leche', 'L');
         $product = $this->createProduct();
 
-        $this->actingAs($cook)
+        $this->actingAs($cashier)
             ->post(route('admin.recipes.ingredients.store', $product), [
                 'ingredient_id' => $ingredient->id,
                 'quantity' => '100',
@@ -424,7 +562,7 @@ class InventoryWorkflowTest extends TestCase
 
         $this->assertDatabaseCount('recipes', 0);
 
-        $this->actingAs($cook)
+        $this->actingAs($cashier)
             ->post(route('admin.recipes.ingredients.store', $product), [
                 'ingredient_id' => $ingredient->id,
                 'quantity' => '250',

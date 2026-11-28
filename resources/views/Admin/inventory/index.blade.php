@@ -7,9 +7,11 @@
                     <h1 class="mt-2 text-3xl font-bold text-white">Inventario de insumos</h1>
                     <p class="mt-1 text-sm text-zinc-400">Controla existencias, mínimos y movimientos ligados a compras y recetas.</p>
                 </div>
-                <a href="{{ route('admin.recipes.index') }}" class="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800">
-                    Administrar recetas
-                </a>
+                @if (auth()->user()->hasPermission('recipes.view'))
+                    <a href="{{ route('admin.recipes.index') }}" class="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800">
+                        Ver recetas
+                    </a>
+                @endif
             </header>
 
             @if (session('success'))
@@ -106,42 +108,69 @@
                                 @endif
                             </div>
 
-                            @if (auth()->user()->hasPermission('inventory.manage'))
+                            @if (
+                                auth()->user()->hasPermission('inventory.manage')
+                                || auth()->user()->hasPermission('inventory.adjust')
+                                || auth()->user()->hasPermission('inventory.waste')
+                            )
                                 <details class="mt-4 border-t border-zinc-800 pt-4">
-                                    <summary class="cursor-pointer text-sm font-medium text-indigo-300">Editar mínimo o registrar ajuste</summary>
+                                    <summary class="cursor-pointer text-sm font-medium text-indigo-300">Acciones de inventario</summary>
                                     <div class="mt-4 grid gap-5 lg:grid-cols-2">
-                                        <form action="{{ route('admin.inventory.ingredients.update', $ingredient) }}" method="POST" class="space-y-3">
-                                            @csrf
-                                            @method('PUT')
-                                            <div>
-                                                <label for="name-{{ $ingredient->id }}" class="mb-1 block text-xs text-zinc-400">Nombre del insumo</label>
-                                                <input id="name-{{ $ingredient->id }}" name="name" value="{{ $ingredient->name }}" required maxlength="255"
-                                                    class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
-                                            </div>
-                                            <div>
-                                                <label for="minimum-{{ $ingredient->id }}" class="mb-1 block text-xs text-zinc-400">Stock mínimo ({{ $ingredient->base_unit === 'unit' ? 'unidades' : $ingredient->base_unit }})</label>
-                                                <input id="minimum-{{ $ingredient->id }}" name="minimum_stock" type="number" min="0" step="0.001" value="{{ $ingredient->minimum_stock }}" required
-                                                    class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
-                                            </div>
-                                            <button class="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800">Guardar cambios</button>
-                                        </form>
+                                        @if (auth()->user()->hasPermission('inventory.manage'))
+                                            <form action="{{ route('admin.inventory.ingredients.update', $ingredient) }}" method="POST" class="space-y-3">
+                                                @csrf
+                                                @method('PUT')
+                                                <div>
+                                                    <label for="name-{{ $ingredient->id }}" class="mb-1 block text-xs text-zinc-400">Nombre del insumo</label>
+                                                    <input id="name-{{ $ingredient->id }}" name="name" value="{{ $ingredient->name }}" required maxlength="255"
+                                                        class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
+                                                </div>
+                                                <div>
+                                                    <label for="minimum-{{ $ingredient->id }}" class="mb-1 block text-xs text-zinc-400">Stock mínimo ({{ $ingredient->base_unit === 'unit' ? 'unidades' : $ingredient->base_unit }})</label>
+                                                    <input id="minimum-{{ $ingredient->id }}" name="minimum_stock" type="number" min="0" step="0.001" value="{{ $ingredient->minimum_stock }}" required
+                                                        class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
+                                                </div>
+                                                <button class="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800">Guardar cambios</button>
+                                            </form>
+                                        @endif
 
-                                        <form action="{{ route('admin.inventory.ingredients.adjustments.store', $ingredient) }}" method="POST" class="space-y-3">
-                                            @csrf
-                                            <p class="text-sm font-medium text-zinc-200">Ajuste de existencia</p>
-                                            <div class="grid grid-cols-[1fr_auto] gap-2">
-                                                <input name="quantity" type="number" step="0.001" required placeholder="+2 o -0.5"
+                                        @if (auth()->user()->hasPermission('inventory.adjust'))
+                                            <form action="{{ route('admin.inventory.ingredients.adjustments.store', $ingredient) }}" method="POST" class="space-y-3">
+                                                @csrf
+                                                <p class="text-sm font-medium text-zinc-200">Ajuste autorizado</p>
+                                                <div class="grid grid-cols-[1fr_auto] gap-2">
+                                                    <input name="quantity" type="number" step="0.001" required placeholder="+2 o -0.5"
+                                                        class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
+                                                    <select name="unit" required class="rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-white">
+                                                        @foreach ($units as $value => $label)
+                                                            <option value="{{ $value }}" @selected($value === $ingredient->base_unit)>{{ $value }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <input name="notes" required maxlength="255" placeholder="Motivo del ajuste"
                                                     class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
-                                                <select name="unit" required class="rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-white">
-                                                    @foreach ($units as $value => $label)
-                                                        <option value="{{ $value }}" @selected($value === $ingredient->base_unit)>{{ $value }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            <input name="notes" required maxlength="255" placeholder="Motivo del ajuste"
-                                                class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
-                                            <button class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500">Registrar ajuste</button>
-                                        </form>
+                                                <button class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500">Registrar ajuste</button>
+                                            </form>
+                                        @endif
+
+                                        @if (auth()->user()->hasPermission('inventory.waste'))
+                                            <form action="{{ route('admin.inventory.ingredients.waste.store', $ingredient) }}" method="POST" class="space-y-3">
+                                                @csrf
+                                                <p class="text-sm font-medium text-zinc-200">Registrar merma</p>
+                                                <div class="grid grid-cols-[1fr_auto] gap-2">
+                                                    <input name="quantity" type="number" min="0.001" step="0.001" required placeholder="Cantidad perdida"
+                                                        class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
+                                                    <select name="unit" required class="rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-sm text-white">
+                                                        @foreach ($units as $value => $label)
+                                                            <option value="{{ $value }}" @selected($value === $ingredient->base_unit)>{{ $value }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <input name="notes" required maxlength="255" placeholder="Motivo de la merma"
+                                                    class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
+                                                <button class="rounded-lg border border-amber-500/30 px-3 py-2 text-sm font-medium text-amber-200 hover:bg-amber-500/10">Guardar merma</button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </details>
                             @endif

@@ -7,9 +7,11 @@
                     <h1 class="mt-2 text-3xl font-bold text-white">Recetas y escandallos</h1>
                     <p class="mt-1 text-sm text-zinc-400">Define cuánto insumo consume cada producto vendido.</p>
                 </div>
-                <a href="{{ route('admin.inventory.index') }}" class="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800">
-                    Ver inventario
-                </a>
+                @if (auth()->user()->hasPermission('inventory.view'))
+                    <a href="{{ route('admin.inventory.index') }}" class="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800">
+                        Ver inventario
+                    </a>
+                @endif
             </header>
 
             @if (session('success'))
@@ -43,11 +45,13 @@
                                         {{ $recipe->ingredient->name }}
                                         <span class="text-zinc-500">· {{ number_format((float) $recipe->quantity, 3) }} {{ $recipe->unit }}</span>
                                     </span>
-                                    <form action="{{ route('admin.recipes.ingredients.destroy', [$product, $recipe]) }}" method="POST">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button class="text-xs font-medium text-red-300 hover:text-red-200">Quitar</button>
-                                    </form>
+                                    @if (auth()->user()->hasPermission('recipes.manage'))
+                                        <form action="{{ route('admin.recipes.ingredients.destroy', [$product, $recipe]) }}" method="POST">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="text-xs font-medium text-red-300 hover:text-red-200">Quitar</button>
+                                        </form>
+                                    @endif
                                 </div>
                             @empty
                                 <p class="rounded-xl border border-dashed border-zinc-700 px-3 py-4 text-sm text-zinc-500">
@@ -56,7 +60,7 @@
                             @endforelse
                         </div>
 
-                        @if ($ingredients->isNotEmpty())
+                        @if (auth()->user()->hasPermission('recipes.manage') && $ingredients->isNotEmpty())
                             <form action="{{ route('admin.recipes.ingredients.store', $product) }}" method="POST" class="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_7rem_auto]">
                                 @csrf
                                 <label class="sr-only" for="ingredient-{{ $product->id }}">Insumo</label>
@@ -79,7 +83,7 @@
                                 </select>
                                 <button class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500">Guardar</button>
                             </form>
-                        @else
+                        @elseif (auth()->user()->hasPermission('recipes.manage'))
                             <a href="{{ route('admin.inventory.index') }}" class="mt-4 inline-flex text-sm font-medium text-indigo-300 hover:text-indigo-200">
                                 Registra insumos para configurar recetas
                             </a>

@@ -83,7 +83,7 @@ class InventoryService
 
             if (
                 ! $ingredient
-                || $this->hasOrderItemMovement($item, $ingredient->id, 'sale')
+                || $this->hasOrderItemMovement($item, $ingredient->id, ['sale', 'waste'])
             ) {
                 continue;
             }
@@ -101,6 +101,30 @@ class InventoryService
                 'Comanda #'.$item->order_id,
                 $item->id
             );
+        }
+    }
+
+    public function markOrderItemWaste(OrderItem $item, User $user, string $reason): void
+    {
+        $item = OrderItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
+        $movements = StockMovement::query()
+            ->where('type', 'sale')
+            ->where(function ($query) use ($item): void {
+                $query->where('order_item_id', $item->id)
+                    ->orWhere(function ($query) use ($item): void {
+                        $query->whereNull('order_item_id')
+                            ->where('reference_type', 'order_item')
+                            ->where('reference_id', $item->id);
+                    });
+            })
+            ->get();
+
+        foreach ($movements as $movement) {
+            $movement->update([
+                'type' => 'waste',
+                'recorded_by' => $user->id,
+                'notes' => mb_substr('Merma por anulación: '.$reason, 0, 255),
+            ]);
         }
     }
 
@@ -180,6 +204,19 @@ class InventoryService
         $this->move($ingredient, $baseQuantity, $type, null, null, $user, $notes);
     }
 
+    public function recordWaste(
+        Ingredient $ingredient,
+        float|int|string $quantity,
+        string $unit,
+        User $user,
+        string $notes
+    ): void {
+        $ingredient = Ingredient::query()->whereKey($ingredient->id)->lockForUpdate()->firstOrFail();
+        $baseQuantity = $this->units->toBase($quantity, $unit, $ingredient->base_unit);
+
+        $this->move($ingredient, -abs($baseQuantity), 'waste', null, null, $user, $notes);
+    }
+
     private function move(
         Ingredient $ingredient,
         float $quantity,
@@ -207,11 +244,11 @@ class InventoryService
         ]);
     }
 
-    private function hasOrderItemMovement(OrderItem $item, int $ingredientId, string $type): bool
+    private function hasOrderItemMovement(OrderItem $item, int $ingredientId, string|array $types): bool
     {
         return StockMovement::query()
             ->where('ingredient_id', $ingredientId)
-            ->where('type', $type)
+            ->whereIn('type', (array) $types)
             ->where(function ($query) use ($item): void {
                 $query->where('order_item_id', $item->id)
                     ->orWhere(function ($query) use ($item): void {

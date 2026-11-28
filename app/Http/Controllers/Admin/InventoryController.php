@@ -92,4 +92,25 @@ class InventoryController extends Controller
 
         return redirect()->route('admin.inventory.index')->with('success', 'Ajuste de inventario registrado.');
     }
+
+    public function waste(Request $request, Ingredient $ingredient, InventoryService $inventory): RedirectResponse
+    {
+        $validated = $request->validate([
+            'quantity' => ['required', 'numeric', 'decimal:0,3', 'min:0.001', 'max:999999999.999'],
+            'unit' => ['required', Rule::in(array_keys(InventoryUnitConverter::options()))],
+            'notes' => ['required', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($validated, $ingredient, $request, $inventory): void {
+            $inventory->recordWaste(
+                $ingredient,
+                $validated['quantity'],
+                $validated['unit'],
+                $request->user(),
+                $validated['notes']
+            );
+        });
+
+        return redirect()->route('admin.inventory.index')->with('success', 'Merma registrada.');
+    }
 }

@@ -94,7 +94,7 @@
                                 <!-- Botón Eliminar -->
                                 @if (
                                     auth()->user()->hasPermission('orders.delete')
-                                    && ! in_array($order->status, ['completed', 'cancelled'], true)
+                                    && ! in_array($order->status, ['completed', 'cancelled', 'served'], true)
                                     && $order->payments->isEmpty()
                                 )
                                     <button onclick="confirmCancel({{ $order->id }})"

@@ -112,18 +112,18 @@ Las cuentas nuevas se crean desde `/admin/users`, disponible solo para administr
 | Puesto | Acceso actual |
 | --- | --- |
 | Administrador | Todos los módulos y la gestión de usuarios |
-| Cajero / Barra | POS, apertura/cierre de caja, cobros, comandas, mesas y dashboard financiero |
+| Cajero / Barra | POS, caja, cobros, comandas, anulaciones autorizadas, inventario, ajustes, compras, recetas y dashboard financiero |
 | Mozo | Comandas, toma de pedidos, mapa de mesas y actualización de entrega |
 | Barista | KDS de barra |
-| Cocinero / Ayudante de cocina | KDS de cocina, inventario, compras y recetas |
-| Panadero / Pastelero | Inventario, compras y recetas |
+| Cocinero / Ayudante de cocina | KDS de cocina, consulta de inventario y recetas, registro de mermas |
+| Panadero / Pastelero | Consulta de inventario y recetas, registro de mermas |
 | Repartidor y limpieza | Dashboard; delivery y checklists quedan para fases posteriores |
 
-Compras, proveedores y sus detalles siguen siendo módulos administrativos. Antes de vender, la administración debe cargar los productos, precios y estaciones en `/admin/menu`. El KDS separa automáticamente los pedidos de barra y cocina y se actualiza cada cinco segundos; avisa visualmente cuando un producto lleva diez minutos o más esperando.
+Compras y detalles pueden ser gestionados por administración y caja; la gestión de proveedores permanece administrativa. Antes de vender, la administración debe cargar los productos, precios y estaciones en `/admin/menu`. El KDS separa automáticamente los pedidos de barra y cocina y se actualiza cada cinco segundos; avisa visualmente cuando un producto lleva diez minutos o más esperando.
 
 El POS puede registrar si corresponde boleta o factura y guardar el RUC indicado, pero **todavía no emite comprobantes ni se conecta con SUNAT**. La integración requiere escoger un proveedor de facturación y configurar credenciales. Producción por lotes, delivery, asistencia y checklists quedan para fases posteriores.
 
-Las existencias se guardan en kg, L o unidades. Las recetas y compras aceptan kg/g, L/ml o unidades según corresponda. Los detalles de compras pueden quedar sin vínculo a inventario; solo los vinculados generan movimientos de stock. Las recetas se descuentan al enviar una comanda o agregarle productos; cada ítem mantiene su movimiento idempotente. Se pueden anular ítems o comandas sin cobros, dejando motivo y responsable registrados y revirtiendo el consumo una sola vez. Una alerta indica cuando un insumo llega al mínimo o queda bajo cero.
+Las existencias se guardan en kg, L o unidades. Las recetas y compras aceptan kg/g, L/ml o unidades según corresponda. Los detalles de compras pueden quedar sin vínculo a inventario; solo los vinculados generan movimientos de stock. Las recetas se descuentan al enviar una comanda o agregarle productos; cada ítem mantiene su movimiento idempotente. Se pueden anular ítems o comandas sin cobros y antes de la entrega: si siguen pendientes, se revierte el stock; si ya comenzaron a prepararse, el consumo queda clasificado como merma sin devolver existencias. Los mozos solo pueden anular ítems pendientes que no sean el último de la orden; caja y administración pueden autorizar anulaciones adicionales. Cocina consulta inventario y recetas y registra mermas, pero no puede editar compras, recetas ni ajustes de stock. Una alerta indica cuando un insumo llega al mínimo o queda bajo cero.
 
 Para crear el primer administrador de forma interactiva, ejecuta:
 

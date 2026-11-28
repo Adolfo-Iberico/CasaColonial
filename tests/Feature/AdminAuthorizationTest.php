@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
 use App\Models\Table;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -85,11 +85,12 @@ class AdminAuthorizationTest extends TestCase
         ]);
     }
 
-    public function test_kitchen_and_bakery_roles_can_access_inventory_purchases_and_recipes(): void
+    public function test_kitchen_roles_can_view_inventory_and_recipes_without_purchase_access(): void
     {
         $cook = User::factory()->create(['role' => 'cook']);
         $baker = User::factory()->create(['role' => 'baker_pastry']);
         $waiter = User::factory()->create(['role' => 'waiter']);
+        $cashier = User::factory()->create(['role' => 'cashier_bar']);
 
         $this->actingAs($cook)
             ->get(route('admin.inventory.index'))
@@ -98,6 +99,18 @@ class AdminAuthorizationTest extends TestCase
             ->get(route('admin.recipes.index'))
             ->assertOk();
         $this->actingAs($baker)
+            ->get(route('admin.inventory.index'))
+            ->assertOk();
+        $this->actingAs($baker)
+            ->get(route('admin.recipes.index'))
+            ->assertOk();
+        $this->actingAs($cook)
+            ->get(route('admin.compra.index'))
+            ->assertForbidden();
+        $this->actingAs($baker)
+            ->get(route('admin.compra.index'))
+            ->assertForbidden();
+        $this->actingAs($cashier)
             ->get(route('admin.compra.index'))
             ->assertOk();
 

@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -85,7 +86,7 @@ class OrderModificationService
             $order->update([
                 'total' => number_format($totalCents / 100, 2, '.', ''),
                 'nombre_plato' => $this->itemsDescription($activeItems),
-                'status' => 'pending',
+                'status' => $this->statusFor($activeItems),
             ]);
 
             return $order->fresh(['items', 'payments']);
@@ -97,6 +98,7 @@ class OrderModificationService
         return DB::transaction(function () use ($order, $item, $reason, $user): Order {
             $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $this->ensureOpenAndUnpaid($order);
+            $this->ensureNotServed($order);
 
             $item = OrderItem::query()
                 ->where('order_id', $order->id)
@@ -110,7 +112,34 @@ class OrderModificationService
                 ]);
             }
 
-            $this->inventory->reverseOrderItem($item, $user, mb_substr('Anulación: '.$reason, 0, 255));
+            if (! in_array($item->status, ['pending', 'preparing', 'ready'], true)) {
+                throw ValidationException::withMessages([
+                    'item' => 'Este producto ya no se puede anular desde su estado actual.',
+                ]);
+            }
+
+            if (! $user->hasPermission('comandas.update')) {
+                throw new AuthorizationException;
+            }
+
+            if (! $user->hasPermission('orders.cancel')) {
+                if ($item->status !== 'pending') {
+                    throw new AuthorizationException('Solo se pueden anular ítems pendientes.');
+                }
+
+                $activeItemsCount = $order->items()->where('status', '!=', 'cancelled')->count();
+
+                if ($activeItemsCount <= 1) {
+                    throw new AuthorizationException('La anulación del último ítem requiere autorización de caja.');
+                }
+            }
+
+            if ($item->status === 'pending') {
+                $this->inventory->reverseOrderItem($item, $user, mb_substr('Anulación: '.$reason, 0, 255));
+            } else {
+                $this->inventory->markOrderItemWaste($item, $user, $reason);
+            }
+
             $item->update([
                 'status' => 'cancelled',
                 'cancelled_by' => $user->id,
@@ -147,6 +176,12 @@ class OrderModificationService
         return DB::transaction(function () use ($order, $reason, $user): Order {
             $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $this->ensureOpenAndUnpaid($order);
+            $this->ensureNotServed($order);
+
+            if (! $user->hasPermission('orders.cancel')) {
+                throw new AuthorizationException;
+            }
+
             $cancelledAt = now();
 
             $items = $order->items()
@@ -155,7 +190,12 @@ class OrderModificationService
                 ->get();
 
             foreach ($items as $item) {
-                $this->inventory->reverseOrderItem($item, $user, mb_substr('Anulación de comanda: '.$reason, 0, 255));
+                if ($item->status === 'pending') {
+                    $this->inventory->reverseOrderItem($item, $user, mb_substr('Anulación de comanda: '.$reason, 0, 255));
+                } else {
+                    $this->inventory->markOrderItemWaste($item, $user, $reason);
+                }
+
                 $item->update([
                     'status' => 'cancelled',
                     'cancelled_by' => $user->id,
@@ -186,6 +226,15 @@ class OrderModificationService
         if ($order->payments()->exists()) {
             throw ValidationException::withMessages([
                 'order' => 'No se puede modificar ni anular una orden con cobros registrados.',
+            ]);
+        }
+    }
+
+    private function ensureNotServed(Order $order): void
+    {
+        if ($order->status === 'served') {
+            throw ValidationException::withMessages([
+                'order' => 'No se puede anular una orden que ya fue entregada.',
             ]);
         }
     }

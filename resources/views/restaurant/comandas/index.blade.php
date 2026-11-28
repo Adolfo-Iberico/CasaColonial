@@ -163,7 +163,14 @@
                                         auth()->user()->hasPermission('comandas.update')
                                         && $item->status !== 'cancelled'
                                         && $order->payments->isEmpty()
-                                        && ! in_array($order->status, ['completed', 'cancelled'], true)
+                                        && ! in_array($order->status, ['completed', 'cancelled', 'served'], true)
+                                        && (
+                                            auth()->user()->hasPermission('orders.cancel')
+                                            || (
+                                                $item->status === 'pending'
+                                                && $order->items->where('status', '!=', 'cancelled')->count() > 1
+                                            )
+                                        )
                                     )
                                         <li class="pl-4">
                                             <form action="{{ route('comandas.orders.items.cancel', [$order, $item]) }}" method="POST" class="flex flex-wrap gap-2">
@@ -220,8 +227,9 @@
                             @endif
                             @if (
                                 auth()->user()->hasPermission('comandas.update')
+                                && auth()->user()->hasPermission('orders.cancel')
                                 && $order->payments->isEmpty()
-                                && ! in_array($order->status, ['completed', 'cancelled'], true)
+                                && ! in_array($order->status, ['completed', 'cancelled', 'served'], true)
                             )
                                 <form action="{{ route('comandas.orders.cancel', $order) }}" method="POST" class="mt-4 flex flex-wrap gap-2 border-t border-zinc-800 pt-4">
                                     @csrf
