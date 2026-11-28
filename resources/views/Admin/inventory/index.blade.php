@@ -7,11 +7,16 @@
                     <h1 class="mt-2 text-3xl font-bold text-white">Inventario de insumos</h1>
                     <p class="mt-1 text-sm text-zinc-400">Controla existencias, mínimos y movimientos ligados a compras y recetas.</p>
                 </div>
-                @if (auth()->user()->hasPermission('recipes.view'))
-                    <a href="{{ route('admin.recipes.index') }}" class="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800">
-                        Ver recetas
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('admin.inventory.waste-report') }}" class="rounded-lg border border-amber-500/30 px-4 py-2 text-sm text-amber-200 transition hover:bg-amber-500/10">
+                        Reporte de mermas
                     </a>
-                @endif
+                    @if (auth()->user()->hasPermission('recipes.view'))
+                        <a href="{{ route('admin.recipes.index') }}" class="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800">
+                            Ver recetas
+                        </a>
+                    @endif
+                </div>
             </header>
 
             @if (session('success'))

@@ -25,6 +25,8 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
 - Anulación de ítems o comandas sin cobros, con motivo, usuario, fecha y reversión trazable del inventario; los registros se conservan.
 - Administración puede cerrar órdenes entregadas como cortesía o cuenta incobrable, con motivo y auditoría; si hubo abonos, el saldo restante queda registrado como castigado.
 - El dashboard separa ventas registradas, cobros recibidos y saldos castigados por cortesía o incobrabilidad.
+- El historial administrativo de órdenes es de solo lectura y muestra cobrado frente al saldo castigado en cierres con abonos.
+- Reporte de mermas por período, con totales por insumo/unidad y detalle de mermas manuales y consumos reclasificados por anulación.
 
 ## Tecnologías
 

@@ -39,4 +39,9 @@ class StockMovement extends Model
     {
         return $this->belongsTo(User::class, 'recorded_by');
     }
+
+    public function reclassifiedBy()
+    {
+        return $this->belongsTo(User::class, 'reclassified_by');
+    }
 }

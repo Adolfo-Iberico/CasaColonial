@@ -558,10 +558,71 @@ class InventoryWorkflowTest extends TestCase
             'written_off_amount' => '30.00',
         ]);
         $this->assertSame(0.0, $paidOrder->fresh()->balanceDue());
+        $this->actingAs($admin)
+            ->get(route('admin.orden.index'))
+            ->assertOk()
+            ->assertSee('Cobrado: $20.00')
+            ->assertSee('Castigado: $30.00');
         $this->assertDatabaseHas('order_payments', [
             'order_id' => $paidOrder->id,
             'amount' => '20.00',
         ]);
+    }
+
+    public function test_waste_report_includes_manual_and_reclassified_waste_movements(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $waiter = User::factory()->create(['role' => 'waiter']);
+        $cashier = User::factory()->create(['role' => 'cashier_bar']);
+        $ingredient = $this->createIngredient('Harina', 'kg', '1.000');
+        $product = $this->createProduct();
+        Recipe::create([
+            'product_id' => $product->id,
+            'ingredient_id' => $ingredient->id,
+            'quantity' => '100',
+            'unit' => 'g',
+        ]);
+
+        $this->actingAs($waiter)
+            ->get(route('admin.inventory.waste-report'))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->post(route('admin.inventory.ingredients.waste.store', $ingredient), [
+                'quantity' => '0.2',
+                'unit' => 'kg',
+                'notes' => 'Insumo vencido',
+            ])
+            ->assertRedirect(route('admin.inventory.index'));
+
+        $this->actingAs($waiter)->post(route('comandas.orders.store'), [
+            'service_type' => 'takeaway',
+            'items' => [$product->id => 1],
+        ])->assertRedirect(route('comandas.index'));
+        $order = Order::with('items')->firstOrFail();
+        $item = $order->items->first();
+        $item->update(['status' => 'preparing']);
+        $order->update(['status' => 'preparing']);
+
+        $this->actingAs($cashier)
+            ->post(route('comandas.orders.items.cancel', [$order, $item]), [
+                'reason' => 'Preparación descartada',
+            ])
+            ->assertRedirect(route('comandas.index'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.inventory.waste-report', [
+                'from' => now()->toDateString(),
+                'to' => now()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertSee('Harina')
+            ->assertSee('Manual')
+            ->assertSee('Por anulación')
+            ->assertSee('Insumo vencido')
+            ->assertSee('Preparación descartada')
+            ->assertSee('0.300 kg')
+            ->assertSee('2');
     }
 
     public function test_delivered_orders_cannot_be_cancelled_by_item_or_order(): void

@@ -153,21 +153,25 @@ class AdminCrudActionsTest extends TestCase
             ->assertRedirect(route('admin.mesas.index'));
 
         $this->actingAs($user)
-            ->put(route('admin.orden.update', $order), [
+            ->put('/admin/orden/'.$order->id, [
                 'customer_id' => $customer->id,
                 'table_id' => $table->id,
-                'nombre_plato' => 'Plato actualizado',
-                'total' => 40,
+                'nombre_plato' => 'Plato alterado',
+                'total' => 400,
                 'metodo_pago' => 'Tarjeta',
             ])
-            ->assertRedirect(route('admin.orden.index'));
+            ->assertStatus(405);
 
         $this->assertDatabaseHas('customers', ['id' => $customer->id, 'name' => 'Nombre actualizado']);
         $this->assertDatabaseHas('suppliers', ['id' => $supplier->id, 'razonsocial' => 'Proveedor actualizado']);
         $this->assertDatabaseHas('buys', ['id' => $buy->id, 'total' => 35]);
         $this->assertDatabaseHas('buy_details', ['id' => $detail->id, 'name' => 'Producto actualizado']);
         $this->assertDatabaseHas('tables', ['id' => $table->id, 'disponible' => false]);
-        $this->assertDatabaseHas('orders', ['id' => $order->id, 'nombre_plato' => 'Plato actualizado']);
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'nombre_plato' => 'Plato original',
+            'total' => '20.00',
+        ]);
     }
 
     public function test_admin_records_can_be_deleted_from_their_module_routes(): void

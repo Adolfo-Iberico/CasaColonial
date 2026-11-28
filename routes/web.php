@@ -100,6 +100,8 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
 
     Route::get('inventory', [InventoryController::class, 'index'])->middleware('permission:inventory.view')->name('inventory.index');
     Route::post('inventory/ingredients', [InventoryController::class, 'store'])->middleware('permission:inventory.manage')->name('inventory.ingredients.store');
+    Route::get('inventory/waste-report', [InventoryController::class, 'wasteReport'])
+        ->middleware('permission:inventory.view')->name('inventory.waste-report');
     Route::put('inventory/ingredients/{ingredient}', [InventoryController::class, 'update'])->middleware('permission:inventory.manage')->name('inventory.ingredients.update');
     Route::post('inventory/ingredients/{ingredient}/adjustments', [InventoryController::class, 'adjust'])->middleware('permission:inventory.adjust')->name('inventory.ingredients.adjustments.store');
     Route::post('inventory/ingredients/{ingredient}/waste', [InventoryController::class, 'waste'])->middleware('permission:inventory.waste')->name('inventory.ingredients.waste.store');
@@ -109,7 +111,6 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::delete('recipes/{product}/ingredients/{recipe}', [RecipeController::class, 'destroy'])->middleware('permission:recipes.manage')->name('recipes.ingredients.destroy');
 
     Route::get('orden', [OrdenController::class, 'index'])->middleware('permission:orders.view')->name('orden.index');
-    Route::put('orden/{orden}', [OrdenController::class, 'update'])->middleware('permission:orders.update')->name('orden.update');
     Route::delete('orden/{orden}', [OrdenController::class, 'destroy'])->middleware('permission:orders.delete')->name('orden.destroy');
     Route::post('orden/{order}/close-without-payment', [OrdenController::class, 'closeWithoutPayment'])
         ->middleware('admin')->name('orden.close-without-payment');

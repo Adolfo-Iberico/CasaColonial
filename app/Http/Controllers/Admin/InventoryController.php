@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ingredient;
+use App\Models\StockMovement;
 use App\Services\InventoryService;
 use App\Services\InventoryUnitConverter;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,63 @@ class InventoryController extends Controller
                 ->get(),
             'baseUnits' => InventoryUnitConverter::baseUnits(),
             'units' => InventoryUnitConverter::options(),
+        ]);
+    }
+
+    public function wasteReport(Request $request): View
+    {
+        $filters = validator([
+            'from' => $request->query('from', now()->startOfMonth()->toDateString()),
+            'to' => $request->query('to', now()->toDateString()),
+        ], [
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ])->validate();
+
+        $from = $filters['from'];
+        $to = $filters['to'];
+
+        $movementsQuery = StockMovement::query()
+            ->with(['ingredient', 'recordedBy', 'reclassifiedBy'])
+            ->where(function (Builder $query) use ($from, $to): void {
+                $query->where(function (Builder $query) use ($from, $to): void {
+                    $query->where('stock_movements.type', 'waste')
+                        ->whereDate('stock_movements.created_at', '>=', $from)
+                        ->whereDate('stock_movements.created_at', '<=', $to);
+                })->orWhere(function (Builder $query) use ($from, $to): void {
+                    $query->where('stock_movements.type', 'sale')
+                        ->where('stock_movements.reclassified_as', 'waste')
+                        ->whereDate('stock_movements.reclassified_at', '>=', $from)
+                        ->whereDate('stock_movements.reclassified_at', '<=', $to);
+                });
+            });
+
+        $movementCount = (clone $movementsQuery)->count();
+        $totalsByIngredient = (clone $movementsQuery)
+            ->setEagerLoads([])
+            ->join('ingredients', 'stock_movements.ingredient_id', '=', 'ingredients.id')
+            ->select([
+                'stock_movements.ingredient_id',
+                'ingredients.name as ingredient_name',
+                'stock_movements.unit',
+            ])
+            ->selectRaw('SUM(ABS(stock_movements.quantity)) as total_quantity')
+            ->selectRaw('COUNT(*) as movement_count')
+            ->groupBy('stock_movements.ingredient_id', 'ingredients.name', 'stock_movements.unit')
+            ->orderBy('ingredients.name')
+            ->get();
+
+        $movements = $movementsQuery
+            ->orderByRaw('COALESCE(stock_movements.reclassified_at, stock_movements.created_at) DESC')
+            ->paginate(25)
+            ->withQueryString();
+
+        return view('Admin.inventory.waste-report', [
+            'from' => $from,
+            'to' => $to,
+            'movements' => $movements,
+            'movementCount' => $movementCount,
+            'totalsByIngredient' => $totalsByIngredient,
         ]);
     }
 
