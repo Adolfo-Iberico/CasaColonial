@@ -9,6 +9,8 @@ class Order extends Model
 {
     use HasFactory;
 
+    public const CLOSED_STATUSES = ['completed', 'cancelled', 'courtesy', 'uncollectible'];
+
     protected $fillable = [
         'customer_id',
         'table_id',
@@ -23,6 +25,9 @@ class Order extends Model
         'cancelled_by',
         'cancelled_at',
         'cancellation_reason',
+        'closed_without_payment_by',
+        'closed_without_payment_at',
+        'closure_reason',
     ];
 
     protected function casts(): array
@@ -30,6 +35,7 @@ class Order extends Model
         return [
             'total' => 'decimal:2',
             'cancelled_at' => 'datetime',
+            'closed_without_payment_at' => 'datetime',
         ];
     }
 
@@ -51,6 +57,11 @@ class Order extends Model
     public function payments()
     {
         return $this->hasMany(OrderPayment::class);
+    }
+
+    public function closedWithoutPaymentBy()
+    {
+        return $this->belongsTo(User::class, 'closed_without_payment_by');
     }
 
     public function amountPaid(): float
@@ -81,6 +92,8 @@ class Order extends Model
             'served' => 'Por cobrar',
             'completed' => 'Cerrado',
             'cancelled' => 'Anulado',
+            'courtesy' => 'Cortesía',
+            'uncollectible' => 'Cuenta incobrable',
             default => 'Sin estado',
         };
     }

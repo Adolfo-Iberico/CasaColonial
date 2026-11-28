@@ -163,7 +163,8 @@
                                         auth()->user()->hasPermission('comandas.update')
                                         && $item->status !== 'cancelled'
                                         && $order->payments->isEmpty()
-                                        && ! in_array($order->status, ['completed', 'cancelled', 'served'], true)
+                                        && ! in_array($order->status, \App\Models\Order::CLOSED_STATUSES, true)
+                                        && $order->status !== 'served'
                                         && (
                                             auth()->user()->hasPermission('orders.cancel')
                                             || (
@@ -201,7 +202,7 @@
                             @if (
                                 auth()->user()->hasPermission('comandas.create')
                                 && $order->payments->isEmpty()
-                                && ! in_array($order->status, ['completed', 'cancelled'], true)
+                                && ! in_array($order->status, \App\Models\Order::CLOSED_STATUSES, true)
                                 && $products->isNotEmpty()
                             )
                                 <details class="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
@@ -229,7 +230,8 @@
                                 auth()->user()->hasPermission('comandas.update')
                                 && auth()->user()->hasPermission('orders.cancel')
                                 && $order->payments->isEmpty()
-                                && ! in_array($order->status, ['completed', 'cancelled', 'served'], true)
+                                && ! in_array($order->status, \App\Models\Order::CLOSED_STATUSES, true)
+                                && $order->status !== 'served'
                             )
                                 <form action="{{ route('comandas.orders.cancel', $order) }}" method="POST" class="mt-4 flex flex-wrap gap-2 border-t border-zinc-800 pt-4">
                                     @csrf

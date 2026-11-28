@@ -70,6 +70,14 @@
                                 {{ $order->statusLabel() }}
                                 @if ($order->status === 'cancelled' && $order->cancellation_reason)
                                     <span class="mt-1 block text-xs text-zinc-500">{{ $order->cancellation_reason }}</span>
+                                @elseif (in_array($order->status, ['courtesy', 'uncollectible'], true) && $order->closure_reason)
+                                    <span class="mt-1 block text-xs text-zinc-500">{{ $order->closure_reason }}</span>
+                                    <span class="mt-1 block text-xs text-zinc-500">
+                                        Cerrada por {{ $order->closedWithoutPaymentBy?->name ?? 'usuario eliminado' }}
+                                        @if ($order->closed_without_payment_at)
+                                            · {{ $order->closed_without_payment_at->format('d/m/Y H:i') }}
+                                        @endif
+                                    </span>
                                 @endif
                             </td>
                             @if (auth()->user()->hasPermission('dashboard.financials'))
@@ -79,7 +87,7 @@
                             @if (auth()->user()->hasPermission('orders.update') || auth()->user()->hasPermission('orders.delete'))
                                 <td class="px-4 py-4 text-sm text-right">
                                 <!-- Botón Editar -->
-                                @if (auth()->user()->hasPermission('orders.update'))
+                                @if (auth()->user()->hasPermission('orders.update') && ! in_array($order->status, ['courtesy', 'uncollectible'], true))
                                     <button
                                         @click="openModal({{ $order->id }}, {{ $order->customer_id }}, {{ $order->table_id }}, @js($order->nombre_plato), {{ $order->total }}, @js($order->metodo_pago))"
                                         class="text-blue-500 hover:text-blue-400 mr-3">
@@ -94,7 +102,8 @@
                                 <!-- Botón Eliminar -->
                                 @if (
                                     auth()->user()->hasPermission('orders.delete')
-                                    && ! in_array($order->status, ['completed', 'cancelled', 'served'], true)
+                                    && ! in_array($order->status, \App\Models\Order::CLOSED_STATUSES, true)
+                                    && $order->status !== 'served'
                                     && $order->payments->isEmpty()
                                 )
                                     <button onclick="confirmCancel({{ $order->id }})"
@@ -115,6 +124,29 @@
                                     @method('DELETE')
                                     <input type="hidden" name="reason">
                                 </form>
+                                @endif
+                                @if (
+                                    auth()->user()->isAdmin()
+                                    && $order->status === 'served'
+                                    && $order->payments->isEmpty()
+                                )
+                                    <details class="mt-2 text-left">
+                                        <summary class="cursor-pointer text-amber-400 hover:text-amber-300">
+                                            Cerrar sin cobro
+                                        </summary>
+                                        <form action="{{ route('admin.orden.close-without-payment', $order) }}" method="POST" class="mt-2 space-y-2">
+                                            @csrf
+                                            <select name="closure_type" required class="w-full rounded bg-zinc-800 px-2 py-1 text-xs text-white">
+                                                <option value="uncollectible">Cuenta incobrable</option>
+                                                <option value="courtesy">Cortesía</option>
+                                            </select>
+                                            <input name="reason" required maxlength="255" placeholder="Motivo obligatorio"
+                                                class="w-full rounded bg-zinc-800 px-2 py-1 text-xs text-white">
+                                            <button type="submit" class="rounded bg-amber-600 px-2 py-1 text-xs text-white hover:bg-amber-500">
+                                                Confirmar cierre
+                                            </button>
+                                        </form>
+                                    </details>
                                 @endif
                                 </td>
                             @endif

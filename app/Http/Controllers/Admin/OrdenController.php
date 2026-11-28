@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Services\OrderModificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class OrdenController extends Controller
@@ -47,6 +48,12 @@ class OrdenController extends Controller
     public function update(Request $request, string $id)
     {
         $order = Order::findOrFail($id);
+
+        if (in_array($order->status, ['courtesy', 'uncollectible'], true)) {
+            return back()->withErrors([
+                'order' => 'No se puede editar una orden cerrada como cortesía o cuenta incobrable.',
+            ]);
+        }
 
         if ($order->payments()->exists()) {
             return back()->withErrors([
@@ -95,5 +102,27 @@ class OrdenController extends Controller
 
         return redirect()->route('admin.orden.index')
             ->with('success', 'La orden fue anulada y el inventario fue revertido.');
+    }
+
+    public function closeWithoutPayment(
+        Request $request,
+        Order $order,
+        OrderModificationService $modifications
+    ) {
+        $validated = $request->validate([
+            'closure_type' => ['required', Rule::in(['courtesy', 'uncollectible'])],
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+        $modifications->closeServedWithoutPayment(
+            $order,
+            $validated['closure_type'],
+            $validated['reason'],
+            $request->user()
+        );
+
+        $label = $validated['closure_type'] === 'courtesy' ? 'cortesía' : 'cuenta incobrable';
+
+        return redirect()->route('admin.orden.index')
+            ->with('success', "La orden se cerró como {$label}, sin registrar pago ni alterar inventario.");
     }
 }

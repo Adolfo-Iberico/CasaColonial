@@ -15,6 +15,10 @@ class StockMovement extends Model
         'reference_type',
         'reference_id',
         'order_item_id',
+        'reclassified_as',
+        'reclassified_by',
+        'reclassified_at',
+        'reclassification_reason',
         'notes',
     ];
 
@@ -22,6 +26,7 @@ class StockMovement extends Model
     {
         return [
             'quantity' => 'decimal:3',
+            'reclassified_at' => 'datetime',
         ];
     }
 

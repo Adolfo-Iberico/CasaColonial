@@ -40,12 +40,12 @@ class PointOfSaleController extends Controller
             'customers' => Customer::query()->orderBy('name')->get(),
             'tables' => Table::query()
                 ->where('disponible', true)
-                ->whereDoesntHave('orders', fn ($query) => $query->whereNotIn('status', ['completed', 'cancelled']))
+                ->whereDoesntHave('orders', fn ($query) => $query->whereNotIn('status', Order::CLOSED_STATUSES))
                 ->orderBy('nro_mesas')
                 ->get(),
             'orders' => Order::query()
                 ->with(['customer', 'table', 'items', 'payments'])
-                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->whereNotIn('status', Order::CLOSED_STATUSES)
                 ->latest()
                 ->limit(30)
                 ->get(),
@@ -153,7 +153,7 @@ class PointOfSaleController extends Controller
                 ]);
             }
 
-            if (in_array($lockedOrder->status, ['completed', 'cancelled'], true)) {
+            if (in_array($lockedOrder->status, Order::CLOSED_STATUSES, true)) {
                 throw ValidationException::withMessages([
                     'amount' => 'Esta orden ya está cerrada.',
                 ]);

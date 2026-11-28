@@ -27,12 +27,12 @@ class ComandaController extends Controller
             'customers' => Customer::query()->orderBy('name')->get(),
             'tables' => Table::query()
                 ->where('disponible', true)
-                ->whereDoesntHave('orders', fn ($query) => $query->whereNotIn('status', ['completed', 'cancelled']))
+                ->whereDoesntHave('orders', fn ($query) => $query->whereNotIn('status', Order::CLOSED_STATUSES))
                 ->orderBy('nro_mesas')
                 ->get(),
             'tableMap' => Table::query()
                 ->with(['orders' => fn ($query) => $query
-                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->whereNotIn('status', Order::CLOSED_STATUSES)
                     ->latest()])
                 ->orderBy('nro_mesas')
                 ->get(),

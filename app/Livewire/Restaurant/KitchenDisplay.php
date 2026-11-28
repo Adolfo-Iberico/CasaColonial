@@ -22,7 +22,7 @@ class KitchenDisplay extends Component
             $item = OrderItem::query()->whereKey($itemId)->lockForUpdate()->firstOrFail();
             $this->authorizeStation($user, $item->station);
 
-            if ($item->order_id !== $order->id || in_array($order->status, ['completed', 'cancelled'], true)) {
+            if ($item->order_id !== $order->id || in_array($order->status, Order::CLOSED_STATUSES, true)) {
                 throw ValidationException::withMessages([
                     'item' => 'Esta comanda ya no está disponible en cocina.',
                 ]);
@@ -70,7 +70,7 @@ class KitchenDisplay extends Component
             ->with(['order.table'])
             ->whereIn('station', $stations)
             ->whereIn('status', ['pending', 'preparing'])
-            ->whereHas('order', fn ($query) => $query->whereNotIn('status', ['completed', 'cancelled']))
+            ->whereHas('order', fn ($query) => $query->whereNotIn('status', Order::CLOSED_STATUSES))
             ->oldest()
             ->get();
 

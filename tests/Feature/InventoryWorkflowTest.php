@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Buy;
 use App\Models\BuyDetails;
+use App\Models\CashSession;
 use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Recipe;
+use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Models\Table;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -430,15 +433,126 @@ class InventoryWorkflowTest extends TestCase
         $this->assertEquals(0.9, (float) $ingredient->fresh()->stock_quantity);
         $this->assertDatabaseHas('stock_movements', [
             'order_item_id' => $item->id,
-            'type' => 'waste',
+            'type' => 'sale',
             'quantity' => '-0.100',
-            'recorded_by' => $cashier->id,
-            'notes' => 'Merma por anulación: Preparación descartada',
+            'recorded_by' => $waiter->id,
+            'notes' => 'Comanda #'.$order->id,
+            'reclassified_as' => 'waste',
+            'reclassified_by' => $cashier->id,
+            'reclassification_reason' => 'Preparación descartada',
         ]);
+        $this->assertNotNull(StockMovement::where('order_item_id', $item->id)->firstOrFail()->reclassified_at);
+
+        app(\App\Services\InventoryService::class)->reverseOrderItem($item, $cashier);
+        $this->assertEquals(0.9, (float) $ingredient->fresh()->stock_quantity);
         $this->assertDatabaseMissing('stock_movements', [
             'order_item_id' => $item->id,
             'type' => 'sale_reversal',
         ]);
+    }
+
+    public function test_administrator_can_close_served_orders_as_uncollectible_or_courtesy_without_payment(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $cashier = User::factory()->create(['role' => 'cashier_bar']);
+        $waiter = User::factory()->create(['role' => 'waiter']);
+        $table = Table::create(['nro_mesas' => 1, 'capacidad' => 4, 'disponible' => true]);
+        $ingredient = $this->createIngredient('Harina', 'kg', '1.000');
+        $product = $this->createProduct();
+        Recipe::create([
+            'product_id' => $product->id,
+            'ingredient_id' => $ingredient->id,
+            'quantity' => '100',
+            'unit' => 'g',
+        ]);
+
+        $this->actingAs($waiter)->post(route('comandas.orders.store'), [
+            'service_type' => 'dine_in',
+            'table_id' => $table->id,
+            'items' => [$product->id => 1],
+        ])->assertRedirect(route('comandas.index'));
+        $firstOrder = Order::with('items')->firstOrFail();
+        $firstOrder->items->first()->update(['status' => 'ready']);
+        $firstOrder->update(['status' => 'served']);
+        $stockAfterFirstSale = (float) $ingredient->fresh()->stock_quantity;
+
+        $this->actingAs($cashier)
+            ->post(route('admin.orden.close-without-payment', $firstOrder), [
+                'closure_type' => 'uncollectible',
+                'reason' => 'Cierre no autorizado',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->post(route('admin.orden.close-without-payment', $firstOrder), [
+                'closure_type' => 'uncollectible',
+                'reason' => 'Cliente se retiró sin pagar',
+            ])
+            ->assertRedirect(route('admin.orden.index'));
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $firstOrder->id,
+            'status' => 'uncollectible',
+            'closed_without_payment_by' => $admin->id,
+            'closure_reason' => 'Cliente se retiró sin pagar',
+        ]);
+        $this->assertEquals($stockAfterFirstSale, (float) $ingredient->fresh()->stock_quantity);
+        $this->assertDatabaseCount('order_payments', 0);
+
+        $this->actingAs($waiter)->post(route('comandas.orders.store'), [
+            'service_type' => 'dine_in',
+            'table_id' => $table->id,
+            'items' => [$product->id => 1],
+        ])->assertRedirect(route('comandas.index'));
+        $secondOrder = Order::with('items')->where('id', '!=', $firstOrder->id)->firstOrFail();
+        $secondOrder->items->first()->update(['status' => 'ready']);
+        $secondOrder->update(['status' => 'served']);
+        $stockAfterSecondSale = (float) $ingredient->fresh()->stock_quantity;
+
+        $this->actingAs($admin)
+            ->post(route('admin.orden.close-without-payment', $secondOrder), [
+                'closure_type' => 'courtesy',
+                'reason' => 'Atención autorizada por gerencia',
+            ])
+            ->assertRedirect(route('admin.orden.index'));
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $secondOrder->id,
+            'status' => 'courtesy',
+            'closed_without_payment_by' => $admin->id,
+            'closure_reason' => 'Atención autorizada por gerencia',
+        ]);
+        $this->assertEquals($stockAfterSecondSale, (float) $ingredient->fresh()->stock_quantity);
+        $this->assertDatabaseCount('order_payments', 0);
+
+        $paidOrder = Order::create([
+            'nombre_plato' => 'Orden con abono',
+            'total' => '12.00',
+            'metodo_pago' => 'Pendiente',
+            'status' => 'served',
+        ]);
+        $cashSession = CashSession::create([
+            'opened_by' => $cashier->id,
+            'opening_amount' => '0.00',
+            'status' => 'open',
+            'opened_at' => now(),
+        ]);
+        $paidOrder->payments()->create([
+            'cash_session_id' => $cashSession->id,
+            'recorded_by' => $cashier->id,
+            'method' => 'cash',
+            'amount' => '1.00',
+            'paid_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.orden.close-without-payment', $paidOrder), [
+                'closure_type' => 'courtesy',
+                'reason' => 'Debe rechazarse por tener un abono',
+            ])
+            ->assertSessionHasErrors('order');
+
+        $this->assertDatabaseHas('orders', ['id' => $paidOrder->id, 'status' => 'served']);
     }
 
     public function test_delivered_orders_cannot_be_cancelled_by_item_or_order(): void

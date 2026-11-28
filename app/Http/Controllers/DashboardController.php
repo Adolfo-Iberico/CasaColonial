@@ -17,12 +17,16 @@ class DashboardController extends Controller
         $sixMonthsStart = $monthStart->copy()->subMonths(5);
 
         $ordersThisMonth = Order::whereBetween('created_at', [$monthStart, $today]);
-        $salesThisMonth = (float) (clone $ordersThisMonth)->sum('total');
+        $noPaymentStatuses = ['cancelled', 'courtesy', 'uncollectible'];
+        $salesThisMonth = (float) (clone $ordersThisMonth)
+            ->whereNotIn('status', $noPaymentStatuses)
+            ->sum('total');
         $ordersToday = (clone $ordersThisMonth)
             ->whereDate('created_at', $today->toDateString())
             ->count();
 
         $salesByMonth = Order::whereBetween('created_at', [$sixMonthsStart, $today])
+            ->whereNotIn('status', $noPaymentStatuses)
             ->get(['created_at', 'total'])
             ->groupBy(fn (Order $order) => $order->created_at->format('Y-m'))
             ->map(fn ($orders) => (float) $orders->sum('total'));
@@ -68,6 +72,7 @@ class DashboardController extends Controller
         unset($month);
 
         $paymentMethods = Order::query()
+            ->whereNotIn('status', $noPaymentStatuses)
             ->selectRaw('metodo_pago, COUNT(*) as total')
             ->groupBy('metodo_pago')
             ->orderByDesc('total')

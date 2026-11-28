@@ -112,6 +112,8 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::post('orden', [OrdenController::class, 'store'])->middleware('permission:orders.create')->name('orden.store');
     Route::put('orden/{orden}', [OrdenController::class, 'update'])->middleware('permission:orders.update')->name('orden.update');
     Route::delete('orden/{orden}', [OrdenController::class, 'destroy'])->middleware('permission:orders.delete')->name('orden.destroy');
+    Route::post('orden/{order}/close-without-payment', [OrdenController::class, 'closeWithoutPayment'])
+        ->middleware('admin')->name('orden.close-without-payment');
     Route::middleware('admin')->prefix('users')->name('users.')->group(function () {
         Route::get('/', [UserManagementController::class, 'index'])->name('index');
         Route::post('/', [UserManagementController::class, 'store'])->name('store');

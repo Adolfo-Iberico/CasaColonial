@@ -11,7 +11,7 @@ class OrdenTable extends Component
 {
     public function render()
     {
-        $orders = Order::with('payments')
+        $orders = Order::with(['payments', 'closedWithoutPaymentBy'])
             ->orderBy('created_at', 'desc')
             ->paginate(10);
         $table = Table::all();

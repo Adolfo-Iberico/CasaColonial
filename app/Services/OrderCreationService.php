@@ -55,7 +55,7 @@ class OrderCreationService
                     ->firstOrFail();
 
                 $hasOpenOrder = $table->orders()
-                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->whereNotIn('status', Order::CLOSED_STATUSES)
                     ->exists();
 
                 if (! $table->disponible || $hasOpenOrder) {

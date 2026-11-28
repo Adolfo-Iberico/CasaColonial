@@ -109,6 +109,7 @@ class InventoryService
         $item = OrderItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
         $movements = StockMovement::query()
             ->where('type', 'sale')
+            ->whereNull('reclassified_as')
             ->where(function ($query) use ($item): void {
                 $query->where('order_item_id', $item->id)
                     ->orWhere(function ($query) use ($item): void {
@@ -121,9 +122,10 @@ class InventoryService
 
         foreach ($movements as $movement) {
             $movement->update([
-                'type' => 'waste',
-                'recorded_by' => $user->id,
-                'notes' => mb_substr('Merma por anulación: '.$reason, 0, 255),
+                'reclassified_as' => 'waste',
+                'reclassified_by' => $user->id,
+                'reclassified_at' => now(),
+                'reclassification_reason' => $reason,
             ]);
         }
     }
@@ -133,6 +135,7 @@ class InventoryService
         $item = OrderItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
         $movements = StockMovement::query()
             ->where('type', 'sale')
+            ->whereNull('reclassified_as')
             ->where(function ($query) use ($item): void {
                 $query->where('order_item_id', $item->id)
                     ->orWhere(function ($query) use ($item): void {

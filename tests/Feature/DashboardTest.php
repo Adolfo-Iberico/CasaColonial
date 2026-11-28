@@ -61,10 +61,20 @@ class DashboardTest extends TestCase
             'total' => 45.5,
             'metodo_pago' => 'Efectivo',
         ]);
+        Order::create([
+            'customer_id' => $customer->id,
+            'table_id' => $table->id,
+            'nombre_plato' => 'Cortesía',
+            'total' => 100,
+            'metodo_pago' => 'Pendiente',
+            'status' => 'courtesy',
+        ]);
 
         $this->actingAs($user)
             ->get('/dashboard')
             ->assertOk()
+            ->assertViewHas('salesThisMonth', 45.5)
+            ->assertViewHas('paymentMethods', fn ($methods) => $methods->pluck('name')->all() === ['Efectivo'])
             ->assertSee('Ventas del mes')
             ->assertSee('$45.50')
             ->assertSee('Órdenes de hoy')

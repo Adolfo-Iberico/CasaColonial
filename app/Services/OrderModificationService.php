@@ -215,9 +215,57 @@ class OrderModificationService
         });
     }
 
+    public function closeServedWithoutPayment(
+        Order $order,
+        string $closureType,
+        string $reason,
+        User $user
+    ): Order {
+        if (! $user->isAdmin()) {
+            throw new AuthorizationException;
+        }
+
+        if (trim($reason) === '' || mb_strlen($reason) > 255) {
+            throw ValidationException::withMessages([
+                'reason' => 'Indica un motivo de hasta 255 caracteres.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($order, $closureType, $reason, $user): Order {
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($order->status !== 'served') {
+                throw ValidationException::withMessages([
+                    'order' => 'Solo se pueden cerrar sin cobro las órdenes entregadas y pendientes de pago.',
+                ]);
+            }
+
+            if ($order->payments()->exists()) {
+                throw ValidationException::withMessages([
+                    'order' => 'No se puede cerrar sin cobro una orden que ya tiene pagos registrados.',
+                ]);
+            }
+
+            if (! in_array($closureType, ['courtesy', 'uncollectible'], true)) {
+                throw ValidationException::withMessages([
+                    'closure_type' => 'Selecciona cortesía o cuenta incobrable.',
+                ]);
+            }
+
+            $order->update([
+                'status' => $closureType,
+                'closed_without_payment_by' => $user->id,
+                'closed_without_payment_at' => now(),
+                'closure_reason' => $reason,
+            ]);
+
+            return $order->fresh(['items', 'payments']);
+        });
+    }
+
     private function ensureOpenAndUnpaid(Order $order): void
     {
-        if (in_array($order->status, ['completed', 'cancelled'], true)) {
+        if (in_array($order->status, Order::CLOSED_STATUSES, true)) {
             throw ValidationException::withMessages([
                 'order' => 'La orden ya está cerrada o anulada y no puede modificarse.',
             ]);
