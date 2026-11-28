@@ -94,13 +94,20 @@ class AdminAuthorizationTest extends TestCase
 
         $this->actingAs($cook)
             ->get(route('admin.inventory.index'))
-            ->assertOk();
+            ->assertOk()
+            ->assertDontSee('Reporte de mermas');
+        $this->actingAs($cook)
+            ->get(route('admin.inventory.waste-report'))
+            ->assertForbidden();
         $this->actingAs($cook)
             ->get(route('admin.recipes.index'))
             ->assertOk();
         $this->actingAs($baker)
             ->get(route('admin.inventory.index'))
             ->assertOk();
+        $this->actingAs($baker)
+            ->get(route('admin.inventory.waste-report'))
+            ->assertForbidden();
         $this->actingAs($baker)
             ->get(route('admin.recipes.index'))
             ->assertOk();
@@ -112,6 +119,9 @@ class AdminAuthorizationTest extends TestCase
             ->assertForbidden();
         $this->actingAs($cashier)
             ->get(route('admin.compra.index'))
+            ->assertOk();
+        $this->actingAs($cashier)
+            ->get(route('admin.inventory.waste-report'))
             ->assertOk();
 
         $this->actingAs($waiter)

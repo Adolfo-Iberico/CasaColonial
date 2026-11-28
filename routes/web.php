@@ -101,7 +101,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('inventory', [InventoryController::class, 'index'])->middleware('permission:inventory.view')->name('inventory.index');
     Route::post('inventory/ingredients', [InventoryController::class, 'store'])->middleware('permission:inventory.manage')->name('inventory.ingredients.store');
     Route::get('inventory/waste-report', [InventoryController::class, 'wasteReport'])
-        ->middleware('permission:inventory.view')->name('inventory.waste-report');
+        ->middleware('permission:inventory.waste.report')->name('inventory.waste-report');
     Route::put('inventory/ingredients/{ingredient}', [InventoryController::class, 'update'])->middleware('permission:inventory.manage')->name('inventory.ingredients.update');
     Route::post('inventory/ingredients/{ingredient}/adjustments', [InventoryController::class, 'adjust'])->middleware('permission:inventory.adjust')->name('inventory.ingredients.adjustments.store');
     Route::post('inventory/ingredients/{ingredient}/waste', [InventoryController::class, 'waste'])->middleware('permission:inventory.waste')->name('inventory.ingredients.waste.store');

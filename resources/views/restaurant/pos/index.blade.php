@@ -42,11 +42,19 @@
                         </p>
                     </div>
                     @if ($lastClosedSession->payments->isNotEmpty())
-                        <div class="mt-3 flex flex-wrap gap-2">
+                        <div class="mt-3">
+                            <p class="mb-2 text-xs font-medium text-zinc-400">Resumen de cobros por medio</p>
+                            <div class="flex flex-wrap gap-2">
                             @foreach ($lastClosedSession->payments->groupBy('method') as $method => $payments)
                                 <span class="rounded-full bg-zinc-800 px-3 py-1 text-xs text-zinc-300">
                                     {{ $methodNames[$method] ?? $method }}: S/ {{ number_format($payments->sum('amount'), 2) }}
                                 </span>
+                            @endforeach
+                            </div>
+                            @foreach ($lastClosedSession->payments->whereNotNull('reference') as $payment)
+                                <p class="mt-2 text-xs text-zinc-400">
+                                    Venta #{{ $payment->order_id }} · {{ $methodNames[$payment->method] ?? $payment->method }} · Referencia: {{ $payment->reference }}
+                                </p>
                             @endforeach
                         </div>
                     @endif
@@ -69,11 +77,19 @@
                                 Efectivo esperado: S/ {{ number_format($expectedCash, 2) }}
                             </p>
                             @if ($cashSession->payments->isNotEmpty())
-                                <div class="mt-2 flex flex-wrap gap-2">
+                                <div class="mt-2">
+                                    <p class="mb-2 text-xs font-medium text-zinc-400">Cobros por medio</p>
+                                    <div class="flex flex-wrap gap-2">
                                     @foreach ($cashSession->payments->groupBy('method') as $method => $payments)
                                         <span class="rounded-full bg-zinc-800 px-3 py-1 text-xs text-zinc-300">
                                             {{ $methodNames[$method] ?? $method }}: S/ {{ number_format($payments->sum('amount'), 2) }}
                                         </span>
+                                    @endforeach
+                                    </div>
+                                    @foreach ($cashSession->payments->whereNotNull('reference') as $payment)
+                                        <p class="mt-2 text-xs text-zinc-400">
+                                            Venta #{{ $payment->order_id }} · {{ $methodNames[$payment->method] ?? $payment->method }} · Referencia: {{ $payment->reference }}
+                                        </p>
                                     @endforeach
                                 </div>
                             @endif
@@ -231,14 +247,15 @@
                                     <p class="mt-2 text-xs text-zinc-500">
                                         Pagos:
                                         @foreach ($order->payments as $payment)
-                                            {{ $methodNames[$payment->method] ?? $payment->method }} S/ {{ number_format($payment->amount, 2) }}@if (! $loop->last), @endif
+                                            {{ $methodNames[$payment->method] ?? $payment->method }} S/ {{ number_format($payment->amount, 2) }}@if ($payment->reference) ({{ $payment->reference }})@endif @if (! $loop->last), @endif
                                         @endforeach
                                     </p>
                                 @endif
                                 @if ($order->balanceDue() > 0)
-                                    <form action="{{ route('pos.orders.payments.store', $order) }}" method="POST" class="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                                    <form action="{{ route('pos.orders.payments.store', $order) }}" method="POST" class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]"
+                                        x-data="{ method: @js(old('method', 'cash')) }">
                                         @csrf
-                                        <select name="method" required class="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
+                                        <select name="method" x-model="method" required class="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
                                             <option value="cash">Efectivo</option>
                                             <option value="yape">Yape</option>
                                             <option value="plin">Plin</option>
@@ -248,9 +265,16 @@
                                         <input name="amount" type="number" min="0.01" max="{{ number_format($order->balanceDue(), 2, '.', '') }}" step="0.01"
                                             value="{{ number_format($order->balanceDue(), 2, '.', '') }}" required
                                             class="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
+                                        <div x-show="['yape', 'plin', 'card'].includes(method)">
+                                            <label class="sr-only" for="payment_reference_{{ $order->id }}">Referencia de operación</label>
+                                            <input id="payment_reference_{{ $order->id }}" name="reference" type="text" maxlength="100"
+                                                value="{{ old('reference') }}" :required="['yape', 'plin', 'card'].includes(method)"
+                                                placeholder="N.º de operación"
+                                                class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
+                                        </div>
                                         <button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500">Cobrar</button>
                                     </form>
-                                    <p class="mt-2 text-xs text-zinc-500">Para dividir el pago, registra un abono y luego agrega el siguiente medio de pago.</p>
+                                    <p class="mt-2 text-xs text-zinc-500">Para Yape, Plin y tarjeta registra el número de operación. Para dividir el pago, registra un abono y luego agrega el siguiente medio.</p>
                                 @endif
                             </article>
                         @empty

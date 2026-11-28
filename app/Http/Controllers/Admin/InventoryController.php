@@ -58,6 +58,13 @@ class InventoryController extends Controller
             });
 
         $movementCount = (clone $movementsQuery)->count();
+        $valuedWasteQuery = (clone $movementsQuery)->whereNotNull('stock_movements.unit_cost');
+        $wasteValue = (float) $valuedWasteQuery->sum(
+            DB::raw('ABS(stock_movements.quantity) * stock_movements.unit_cost')
+        );
+        $unvaluedWasteCount = (clone $movementsQuery)
+            ->whereNull('stock_movements.unit_cost')
+            ->count();
         $totalsByIngredient = (clone $movementsQuery)
             ->setEagerLoads([])
             ->join('ingredients', 'stock_movements.ingredient_id', '=', 'ingredients.id')
@@ -67,14 +74,50 @@ class InventoryController extends Controller
                 'stock_movements.unit',
             ])
             ->selectRaw('SUM(ABS(stock_movements.quantity)) as total_quantity')
+            ->selectRaw('SUM(CASE WHEN stock_movements.unit_cost IS NOT NULL THEN ABS(stock_movements.quantity) * stock_movements.unit_cost ELSE 0 END) as total_value')
+            ->selectRaw('SUM(CASE WHEN stock_movements.unit_cost IS NULL THEN 1 ELSE 0 END) as unvalued_count')
             ->selectRaw('COUNT(*) as movement_count')
             ->groupBy('stock_movements.ingredient_id', 'ingredients.name', 'stock_movements.unit')
             ->orderBy('ingredients.name')
             ->get();
 
+        $negativeAdjustmentsQuery = StockMovement::query()
+            ->with(['ingredient', 'recordedBy'])
+            ->select('stock_movements.*')
+            ->where('stock_movements.type', 'adjustment')
+            ->where('stock_movements.quantity', '<', 0)
+            ->whereDate('stock_movements.created_at', '>=', $from)
+            ->whereDate('stock_movements.created_at', '<=', $to);
+        $negativeAdjustmentCount = (clone $negativeAdjustmentsQuery)->count();
+        $negativeAdjustmentValue = (float) (clone $negativeAdjustmentsQuery)
+            ->whereNotNull('unit_cost')
+            ->sum(DB::raw('ABS(quantity) * unit_cost'));
+        $unvaluedAdjustmentCount = (clone $negativeAdjustmentsQuery)
+            ->whereNull('unit_cost')
+            ->count();
+        $negativeAdjustmentsByUser = (clone $negativeAdjustmentsQuery)
+            ->setEagerLoads([])
+            ->leftJoin('users', 'stock_movements.recorded_by', '=', 'users.id')
+            ->select([
+                'stock_movements.recorded_by',
+                'stock_movements.unit',
+            ])
+            ->selectRaw("COALESCE(users.name, 'Usuario eliminado') as user_name")
+            ->selectRaw('SUM(ABS(stock_movements.quantity)) as total_quantity')
+            ->selectRaw('SUM(CASE WHEN stock_movements.unit_cost IS NOT NULL THEN ABS(stock_movements.quantity) * stock_movements.unit_cost ELSE 0 END) as total_value')
+            ->selectRaw('SUM(CASE WHEN stock_movements.unit_cost IS NULL THEN 1 ELSE 0 END) as unvalued_count')
+            ->selectRaw('COUNT(*) as movement_count')
+            ->groupBy('stock_movements.recorded_by', 'users.name', 'stock_movements.unit')
+            ->orderBy('user_name')
+            ->get();
+
         $movements = $movementsQuery
             ->orderByRaw('COALESCE(stock_movements.reclassified_at, stock_movements.created_at) DESC')
-            ->paginate(25)
+            ->paginate(25, ['*'], 'waste_page')
+            ->withQueryString();
+        $negativeAdjustments = $negativeAdjustmentsQuery
+            ->orderByDesc('stock_movements.created_at')
+            ->paginate(25, ['*'], 'adjustment_page')
             ->withQueryString();
 
         return view('Admin.inventory.waste-report', [
@@ -82,7 +125,14 @@ class InventoryController extends Controller
             'to' => $to,
             'movements' => $movements,
             'movementCount' => $movementCount,
+            'wasteValue' => $wasteValue,
+            'unvaluedWasteCount' => $unvaluedWasteCount,
             'totalsByIngredient' => $totalsByIngredient,
+            'negativeAdjustmentCount' => $negativeAdjustmentCount,
+            'negativeAdjustmentValue' => $negativeAdjustmentValue,
+            'unvaluedAdjustmentCount' => $unvaluedAdjustmentCount,
+            'negativeAdjustmentsByUser' => $negativeAdjustmentsByUser,
+            'negativeAdjustments' => $negativeAdjustments,
         ]);
     }
 

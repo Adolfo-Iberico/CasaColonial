@@ -136,6 +136,7 @@ class PointOfSaleController extends Controller
         $validated = $request->validate([
             'method' => ['required', 'in:cash,yape,plin,card,transfer'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
+            'reference' => ['required_if:method,yape,plin,card', 'nullable', 'string', 'max:100'],
         ]);
         $user = $request->user();
 
@@ -174,6 +175,7 @@ class PointOfSaleController extends Controller
                 'recorded_by' => $user->id,
                 'method' => $validated['method'],
                 'amount' => number_format($amountCents / 100, 2, '.', ''),
+                'reference' => $validated['reference'] ?? null,
                 'paid_at' => now(),
             ]);
 

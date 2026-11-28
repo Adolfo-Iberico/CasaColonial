@@ -18,6 +18,7 @@ class Ingredient extends Model
         return [
             'stock_quantity' => 'decimal:3',
             'minimum_stock' => 'decimal:3',
+            'average_unit_cost' => 'decimal:4',
         ];
     }
 

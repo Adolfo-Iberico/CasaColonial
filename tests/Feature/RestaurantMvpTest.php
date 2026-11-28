@@ -172,6 +172,7 @@ class RestaurantMvpTest extends TestCase
             ->post(route('pos.orders.payments.store', $order), [
                 'method' => 'yape',
                 'amount' => '13.00',
+                'reference' => 'YP-123',
             ])
             ->assertSessionHasErrors('amount');
 
@@ -180,9 +181,31 @@ class RestaurantMvpTest extends TestCase
                 'method' => 'yape',
                 'amount' => '12.00',
             ])
+            ->assertSessionHasErrors('reference');
+
+        foreach (['plin', 'card'] as $method) {
+            $this->actingAs($cashier)
+                ->post(route('pos.orders.payments.store', $order), [
+                    'method' => $method,
+                    'amount' => '12.00',
+                ])
+                ->assertSessionHasErrors('reference');
+        }
+
+        $this->actingAs($cashier)
+            ->post(route('pos.orders.payments.store', $order), [
+                'method' => 'yape',
+                'amount' => '12.00',
+                'reference' => 'YP-123',
+            ])
             ->assertRedirect(route('pos.index'));
 
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'metodo_pago' => 'Mixto']);
+        $this->assertDatabaseHas('order_payments', [
+            'order_id' => $order->id,
+            'method' => 'yape',
+            'reference' => 'YP-123',
+        ]);
         $this->assertDatabaseCount('order_payments', 2);
 
         $administrator = User::factory()->create(['role' => 'administrator']);
@@ -203,7 +226,11 @@ class RestaurantMvpTest extends TestCase
             ->get(route('pos.index'))
             ->assertOk()
             ->assertSee('Último arqueo')
-            ->assertSee('Efectivo contado');
+            ->assertSee('Efectivo contado')
+            ->assertSee('Resumen de cobros por medio')
+            ->assertSee('Efectivo: S/ 8.00')
+            ->assertSee('Yape: S/ 12.00')
+            ->assertSee('YP-123');
     }
 
     public function test_only_assigned_staff_can_open_pos_kds_and_menu(): void

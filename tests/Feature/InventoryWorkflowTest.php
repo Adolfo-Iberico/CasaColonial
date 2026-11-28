@@ -40,6 +40,13 @@ class InventoryWorkflowTest extends TestCase
 
         $detail = BuyDetails::firstOrFail();
         $this->assertEquals(1.5, (float) $ingredient->fresh()->stock_quantity);
+        $this->assertEquals(4.0, (float) $ingredient->fresh()->average_unit_cost);
+        $this->assertDatabaseHas('stock_movements', [
+            'reference_type' => 'buy_detail',
+            'reference_id' => $detail->id,
+            'type' => 'purchase',
+            'unit_cost' => '4.0000',
+        ]);
 
         $this->actingAs($admin)
             ->put(route('admin.detalle.update', $detail), [
@@ -574,7 +581,7 @@ class InventoryWorkflowTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true]);
         $waiter = User::factory()->create(['role' => 'waiter']);
         $cashier = User::factory()->create(['role' => 'cashier_bar']);
-        $ingredient = $this->createIngredient('Harina', 'kg', '1.000');
+        $ingredient = $this->createIngredient('Harina', 'kg');
         $product = $this->createProduct();
         Recipe::create([
             'product_id' => $product->id,
@@ -587,11 +594,36 @@ class InventoryWorkflowTest extends TestCase
             ->get(route('admin.inventory.waste-report'))
             ->assertForbidden();
 
+        $buy = $this->createBuy($admin);
+        foreach ([['10.00', '10.00'], ['20.00', '20.00']] as [$unitPrice, $subtotal]) {
+            $this->actingAs($admin)
+                ->post(route('admin.detalle.store'), [
+                    'buy_id' => $buy->id,
+                    'ingredient_id' => $ingredient->id,
+                    'name' => 'Harina',
+                    'cantidad' => '1',
+                    'unit' => 'kg',
+                    'precio_unitario' => $unitPrice,
+                    'subtotal' => $subtotal,
+                ])
+                ->assertRedirect(route('admin.detalle.index'));
+        }
+
+        $this->assertEquals(15.0, (float) $ingredient->fresh()->average_unit_cost);
+
         $this->actingAs($admin)
             ->post(route('admin.inventory.ingredients.waste.store', $ingredient), [
                 'quantity' => '0.2',
                 'unit' => 'kg',
                 'notes' => 'Insumo vencido',
+            ])
+            ->assertRedirect(route('admin.inventory.index'));
+
+        $this->actingAs($admin)
+            ->post(route('admin.inventory.ingredients.adjustments.store', $ingredient), [
+                'quantity' => '-0.1',
+                'unit' => 'kg',
+                'notes' => 'Faltante en conteo',
             ])
             ->assertRedirect(route('admin.inventory.index'));
 
@@ -610,6 +642,20 @@ class InventoryWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('comandas.index'));
 
+        $this->assertDatabaseHas('stock_movements', [
+            'order_item_id' => $item->id,
+            'type' => 'sale',
+            'unit_cost' => '15.0000',
+            'reclassified_as' => 'waste',
+        ]);
+        $this->assertDatabaseHas('stock_movements', [
+            'ingredient_id' => $ingredient->id,
+            'type' => 'adjustment',
+            'quantity' => '-0.100',
+            'unit_cost' => '15.0000',
+            'notes' => 'Faltante en conteo',
+        ]);
+
         $this->actingAs($admin)
             ->get(route('admin.inventory.waste-report', [
                 'from' => now()->toDateString(),
@@ -622,7 +668,11 @@ class InventoryWorkflowTest extends TestCase
             ->assertSee('Insumo vencido')
             ->assertSee('Preparación descartada')
             ->assertSee('0.300 kg')
-            ->assertSee('2');
+            ->assertSee('2')
+            ->assertSee('S/ 4.50')
+            ->assertSee('Ajustes negativos por usuario')
+            ->assertSee('Faltante en conteo')
+            ->assertSee('S/ 1.50');
     }
 
     public function test_delivered_orders_cannot_be_cancelled_by_item_or_order(): void

@@ -22,6 +22,9 @@ class InventoryService
 
         $ingredient = Ingredient::query()->whereKey($detail->ingredient_id)->lockForUpdate()->firstOrFail();
         $quantity = $this->units->toBase($detail->cantidad, $detail->unit, $ingredient->base_unit);
+        $unitCost = $quantity > 0
+            ? (float) $detail->subtotal / $quantity
+            : null;
 
         $this->move(
             $ingredient,
@@ -30,7 +33,9 @@ class InventoryService
             'buy_detail',
             $detail->id,
             $user,
-            'Compra #'.$detail->buy_id
+            'Compra #'.$detail->buy_id,
+            null,
+            $unitCost
         );
     }
 
@@ -42,6 +47,15 @@ class InventoryService
 
         $ingredient = Ingredient::query()->whereKey($detail->ingredient_id)->lockForUpdate()->firstOrFail();
         $quantity = $this->units->toBase($detail->cantidad, $detail->unit, $ingredient->base_unit);
+        $purchaseMovement = StockMovement::query()
+            ->where('type', 'purchase')
+            ->where('reference_type', 'buy_detail')
+            ->where('reference_id', $detail->id)
+            ->latest('id')
+            ->first();
+        $unitCost = $purchaseMovement?->unit_cost !== null
+            ? (float) $purchaseMovement->unit_cost
+            : ($quantity > 0 ? (float) $detail->subtotal / $quantity : null);
 
         $this->move(
             $ingredient,
@@ -50,7 +64,9 @@ class InventoryService
             'buy_detail',
             $detail->id,
             $user,
-            'Reversión de compra #'.$detail->buy_id
+            'Reversión de compra #'.$detail->buy_id,
+            null,
+            $unitCost
         );
     }
 
@@ -165,7 +181,8 @@ class InventoryService
                 $item->id,
                 $user,
                 $reason ?? 'Reversión de comanda #'.$item->order_id,
-                $item->id
+                $item->id,
+                $movement->unit_cost !== null ? (float) $movement->unit_cost : null
             );
         }
     }
@@ -228,10 +245,41 @@ class InventoryService
         ?int $referenceId,
         User $user,
         ?string $notes,
-        ?int $orderItemId = null
+        ?int $orderItemId = null,
+        ?float $unitCost = null
     ): void {
         $quantity = round($quantity, 3);
-        $ingredient->stock_quantity = round((float) $ingredient->stock_quantity + $quantity, 3);
+        $currentQuantity = (float) $ingredient->stock_quantity;
+        $nextQuantity = round($currentQuantity + $quantity, 3);
+        $averageUnitCost = $ingredient->average_unit_cost !== null
+            ? (float) $ingredient->average_unit_cost
+            : null;
+
+        if ($type === 'purchase' && $unitCost !== null) {
+            if ($currentQuantity > 0 && $averageUnitCost !== null) {
+                $averageUnitCost = (($currentQuantity * $averageUnitCost) + ($quantity * $unitCost))
+                    / ($currentQuantity + $quantity);
+            } elseif ($currentQuantity <= 0) {
+                $averageUnitCost = $unitCost;
+            }
+        } elseif ($type === 'purchase_reversal' && $unitCost !== null) {
+            if ($currentQuantity > 0 && $averageUnitCost !== null && $nextQuantity > 0) {
+                $remainingValue = ($currentQuantity * $averageUnitCost) + ($quantity * $unitCost);
+                $averageUnitCost = max(0, $remainingValue / $nextQuantity);
+            }
+        } elseif ($quantity > 0 && $unitCost !== null) {
+            if ($currentQuantity > 0 && $averageUnitCost !== null && $nextQuantity > 0) {
+                $averageUnitCost = (($currentQuantity * $averageUnitCost) + ($quantity * $unitCost))
+                    / $nextQuantity;
+            } elseif ($currentQuantity <= 0) {
+                $averageUnitCost = $unitCost;
+            }
+        }
+
+        $ingredient->stock_quantity = $nextQuantity;
+        $ingredient->average_unit_cost = $averageUnitCost === null
+            ? null
+            : round($averageUnitCost, 4);
         $ingredient->save();
 
         StockMovement::create([
@@ -240,6 +288,7 @@ class InventoryService
             'type' => $type,
             'quantity' => $quantity,
             'unit' => $ingredient->base_unit,
+            'unit_cost' => $unitCost ?? $averageUnitCost,
             'reference_type' => $referenceType,
             'reference_id' => $referenceId,
             'order_item_id' => $orderItemId,

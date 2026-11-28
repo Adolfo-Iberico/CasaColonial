@@ -62,6 +62,7 @@ enum StaffRole: string
                 'inventory.view',
                 'inventory.manage',
                 'inventory.adjust',
+                'inventory.waste.report',
                 'inventory.waste',
                 'purchases.manage',
                 'recipes.view',

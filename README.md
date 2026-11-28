@@ -13,8 +13,8 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
 - Permisos aplicados en rutas, navegación y acciones de cada módulo.
 - Registro público deshabilitado: las cuentas las crea un administrador desde Gestión de usuarios.
 - MVP operativo de POS/caja, comandas de salón y pantalla KDS para barra y cocina.
-- Pagos en efectivo, Yape, Plin, tarjeta y transferencia; permite registrar abonos de distintos medios.
-- Apertura y cierre de caja por usuario, con efectivo esperado, contado y diferencia.
+- Pagos en efectivo, Yape, Plin, tarjeta y transferencia; permite registrar abonos de distintos medios y guardar la referencia de operación para pagos con Yape, Plin o tarjeta.
+- Apertura y cierre de caja por usuario, con efectivo esperado, contado, diferencia y resumen de cobros por medio de pago.
 - Carta de productos con precio y estación de preparación; cada venta guarda el precio y nombre aplicados.
 - Estados de mesa derivados de las órdenes: libre, ocupada, por cobrar o fuera de servicio.
 - Inventario de insumos con unidades base, stock mínimo, alertas y registro de movimientos.
@@ -26,7 +26,7 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
 - Administración puede cerrar órdenes entregadas como cortesía o cuenta incobrable, con motivo y auditoría; si hubo abonos, el saldo restante queda registrado como castigado.
 - El dashboard separa ventas registradas, cobros recibidos y saldos castigados por cortesía o incobrabilidad.
 - El historial administrativo de órdenes es de solo lectura y muestra cobrado frente al saldo castigado en cierres con abonos.
-- Reporte de mermas por período, con totales por insumo/unidad y detalle de mermas manuales y consumos reclasificados por anulación.
+- Reporte de pérdidas por período, valorizado con costo promedio ponderado e incluye mermas, ajustes negativos y consumos reclasificados; disponible para caja y administración.
 
 ## Tecnologías
 
@@ -75,6 +75,8 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
    ```bash
    php artisan key:generate
    ```
+
+   La configuración de ejemplo usa `America/Lima`, idioma español y `APP_DEBUG=false`. En producción, conserva `APP_DEBUG=false` y configura `APP_ENV=production`.
 
 4. Prepara la base de datos SQLite:
 
@@ -127,7 +129,7 @@ Compras y detalles pueden ser gestionados por administración y caja; la gestió
 
 El POS puede registrar si corresponde boleta o factura y guardar el RUC indicado, pero **todavía no emite comprobantes ni se conecta con SUNAT**. La integración requiere escoger un proveedor de facturación y configurar credenciales. Producción por lotes, delivery, asistencia y checklists quedan para fases posteriores.
 
-Las existencias se guardan en kg, L o unidades. Las recetas y compras aceptan kg/g, L/ml o unidades según corresponda. Los detalles de compras pueden quedar sin vínculo a inventario; solo los vinculados generan movimientos de stock. Las recetas se descuentan al enviar una comanda o agregarle productos; cada ítem mantiene su movimiento idempotente. Se pueden anular ítems o comandas sin cobros y antes de la entrega: si siguen pendientes, se revierte el stock; si ya comenzaron a prepararse, el movimiento de venta original permanece inmutable y se reclasifica como merma, sin devolver existencias. Administración puede cerrar órdenes entregadas como cortesía o cuenta incobrable, indicando un motivo; cualquier abono se conserva y el saldo restante se registra como castigado, sin alterar existencias. El dashboard separa ventas registradas, cobros reales del período y saldos castigados. La creación manual de órdenes con total libre fue retirada; las ventas se registran desde POS o Comandas para preservar caja e inventario. Los mozos solo pueden anular ítems pendientes que no sean el último de la orden; caja y administración pueden autorizar anulaciones adicionales. Cocina consulta inventario y recetas y registra mermas, pero no puede editar compras, recetas ni ajustes de stock. Una alerta indica cuando un insumo llega al mínimo o queda bajo cero.
+Las existencias se guardan en kg, L o unidades. Las recetas y compras aceptan kg/g, L/ml o unidades según corresponda. Los detalles de compras pueden quedar sin vínculo a inventario; solo los vinculados generan movimientos de stock. El costo promedio ponderado se actualiza al recibir compras vinculadas y se congela como costo unitario en cada movimiento. Las recetas se descuentan al enviar una comanda o agregarle productos; cada ítem mantiene su movimiento idempotente. Se pueden anular ítems o comandas sin cobros y antes de la entrega: si siguen pendientes, se revierte el stock; si ya comenzaron a prepararse, el movimiento de venta original permanece inmutable y se reclasifica como merma, sin devolver existencias. Administración puede cerrar órdenes entregadas como cortesía o cuenta incobrable, indicando un motivo; cualquier abono se conserva y el saldo restante se registra como castigado, sin alterar existencias. El dashboard separa ventas registradas, cobros reales del período y saldos castigados. La creación manual de órdenes con total libre fue retirada; el historial administrativo es de solo lectura y las ventas se registran desde POS o Comandas para preservar caja e inventario. El reporte de pérdidas incluye mermas manuales, ventas reclasificadas y ajustes negativos por usuario. El reporte solo está disponible para caja y administración; cocina consulta inventario y recetas y registra mermas, pero no puede editar compras, recetas ni ajustes de stock. Los movimientos antiguos sin costo conocido se muestran como no valorizados. Una alerta indica cuando un insumo llega al mínimo o queda bajo cero.
 
 Para crear el primer administrador de forma interactiva, ejecuta:
 

@@ -11,6 +11,7 @@ class OrderPayment extends Model
         'recorded_by',
         'method',
         'amount',
+        'reference',
         'paid_at',
     ];
 
