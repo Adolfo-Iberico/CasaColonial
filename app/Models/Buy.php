@@ -24,4 +24,9 @@ class Buy extends Model
     {
         return $this->belongsTo(Supplier::class);
     }
+
+    public function details()
+    {
+        return $this->hasMany(BuyDetails::class, 'buy_id');
+    }
 }

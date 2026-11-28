@@ -85,6 +85,27 @@ class AdminAuthorizationTest extends TestCase
         ]);
     }
 
+    public function test_kitchen_and_bakery_roles_can_access_inventory_purchases_and_recipes(): void
+    {
+        $cook = User::factory()->create(['role' => 'cook']);
+        $baker = User::factory()->create(['role' => 'baker_pastry']);
+        $waiter = User::factory()->create(['role' => 'waiter']);
+
+        $this->actingAs($cook)
+            ->get(route('admin.inventory.index'))
+            ->assertOk();
+        $this->actingAs($cook)
+            ->get(route('admin.recipes.index'))
+            ->assertOk();
+        $this->actingAs($baker)
+            ->get(route('admin.compra.index'))
+            ->assertOk();
+
+        $this->actingAs($waiter)
+            ->get(route('admin.inventory.index'))
+            ->assertForbidden();
+    }
+
     public function test_kitchen_roles_do_not_see_financial_dashboard_or_legacy_order_management(): void
     {
         $cook = User::factory()->create(['role' => 'cook']);

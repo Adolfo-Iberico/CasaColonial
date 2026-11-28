@@ -52,7 +52,7 @@
                     <tr>
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">#</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">ID Compra</th>
-                        <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Proveedor</th>
+                        <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Detalle / insumo</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Cantidad</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Precio Unitario</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Subtotal</th>
@@ -65,8 +65,13 @@
                         <tr>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $loop->iteration }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $detail->buy_id }}</td>
-                            <td class="px-4 py-4 text-sm text-zinc-300">{{ $detail->name }}</td>
-                            <td class="px-4 py-4 text-sm text-zinc-300">{{ $detail->cantidad }}</td>
+                            <td class="px-4 py-4 text-sm text-zinc-300">
+                                <span class="block">{{ $detail->name }}</span>
+                                @if ($detail->ingredient)
+                                    <span class="mt-1 block text-xs text-emerald-300">Inventario: {{ $detail->ingredient->name }}</span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-4 text-sm text-zinc-300">{{ rtrim(rtrim(number_format((float) $detail->cantidad, 3, '.', ''), '0'), '.') }} {{ $detail->unit }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">
                                 ${{ number_format($detail->precio_unitario, 2) }}</td>  
                             <td class="px-4 py-4 text-sm text-zinc-300">${{ number_format($detail->subtotal, 2) }}</td>
@@ -74,7 +79,7 @@
                             <td class="px-4 py-4 text-sm text-right">
                                 <!-- Botón Editar -->
                                 <button
-                                    @click="openModal({{ $detail->id }}, {{ $detail->buy_id }}, @js($detail->name), {{ $detail->cantidad }}, {{ $detail->precio_unitario }}, '{{ $detail->subtotal }}')"
+                                    @click="openModal({{ $detail->id }}, {{ $detail->buy_id }}, @js($detail->name), {{ $detail->cantidad }}, {{ $detail->precio_unitario }}, '{{ $detail->subtotal }}', {{ $detail->ingredient_id ?? 'null' }}, @js($detail->unit))"
                                     class="text-blue-500 hover:text-blue-400 mr-3">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20"
                                         fill="currentColor">
@@ -137,16 +142,29 @@
                         <div class="px-8 py-8">
                             <h3 class="text-xl font-semibold text-white mb-6">Editar Detalle de Compra</h3>
 
-                            <!-- Campo ID Compra -->
+                            <!-- Campo compra -->
                             <div class="mb-6">
-                                <label class="block text-sm font-medium text-zinc-300 mb-2">ID Compra</label>
-                                <input x-model="currentBuyId" name="buy_id" type="numbers"
-                                    class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                    required>
+                                <label class="block text-sm font-medium text-zinc-300 mb-2">Compra</label>
+                                <select x-model="currentBuyId" name="buy_id"
+                                    class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg text-white" required>
+                                    @foreach ($buy as $purchase)
+                                        <option value="{{ $purchase->id }}">Compra #{{ $purchase->id }} · {{ $purchase->date }}</option>
+                                    @endforeach
+                                </select>
                             </div>
-                            {{-- campo nombre --}}
                             <div class="mb-6">
-                                <label class="block text-sm font-medium text-zinc-300 mb-2">Nombre</label>
+                                <label class="block text-sm font-medium text-zinc-300 mb-2">Vincular al inventario (opcional)</label>
+                                <select x-model="currentIngredientId" name="ingredient_id"
+                                    class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg text-white">
+                                    <option value="">No actualizar inventario</option>
+                                    @foreach ($ingredients as $ingredient)
+                                        <option value="{{ $ingredient->id }}">{{ $ingredient->name }} ({{ $ingredient->base_unit }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            {{-- campo descripción --}}
+                            <div class="mb-6">
+                                <label class="block text-sm font-medium text-zinc-300 mb-2">Descripción</label>
                                 <input type="text" name="name" id="name" x-model="currentName"
                                     class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                                     required>
@@ -155,9 +173,15 @@
                             <!-- Campo Cantidad -->
                             <div class="mb-6">
                                 <label class="block text-sm font-medium text-zinc-300 mb-2">Cantidad</label>
-                                <input type="number" x-model="currentQuantity" name="cantidad"
-                                    class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                    required>
+                                <div class="grid grid-cols-[1fr_auto] gap-2">
+                                    <input type="number" min="0.001" step="0.001" x-model="currentQuantity" name="cantidad"
+                                        class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg text-white" required>
+                                    <select x-model="currentUnit" name="unit" class="rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-white">
+                                        @foreach ($units as $value => $label)
+                                            <option value="{{ $value }}">{{ $value }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
                             </div>
 
                             <!-- Campo Precio Unitario -->
@@ -224,17 +248,21 @@
             isOpen: false,
             currentId: null,
             currentBuyId: '',
+            currentIngredientId: '',
             currentQuantity: '',
             currentUnitPrice: '',
             currentSubtotal: '',
+            currentUnit: 'kg',
 
-            openModal(id, buyId, name, quantity, unitPrice, subtotal) {
+            openModal(id, buyId, name, quantity, unitPrice, subtotal, ingredientId, unit) {
                 this.currentId = id;
                 this.currentBuyId = buyId;
+                this.currentIngredientId = ingredientId ?? '';
                 this.currentName = name;
                 this.currentQuantity = quantity;
                 this.currentUnitPrice = unitPrice;
                 this.currentSubtotal = subtotal;
+                this.currentUnit = unit ?? 'kg';
                 this.isOpen = true;
                 document.body.classList.add('overflow-hidden');
             },

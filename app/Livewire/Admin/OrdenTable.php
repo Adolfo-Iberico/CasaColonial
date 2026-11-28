@@ -11,7 +11,8 @@ class OrdenTable extends Component
 {
     public function render()
     {
-        $orders = Order::orderBy('created_at', 'desc')
+        $orders = Order::with('payments')
+            ->orderBy('created_at', 'desc')
             ->paginate(10);
         $table = Table::all();
         $customer = Customer::all(); // Example of fetching customers

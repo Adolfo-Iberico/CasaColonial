@@ -60,23 +60,41 @@
              <!-- Campo Nombre -->
             <div>
                 <label for="name" class="block text-sm font-medium text-zinc-300 mb-1">
-                    Nombre <span class="text-red-500">*</span>
+                    Descripción <span class="text-red-500">*</span>
                 </label>
                 <input type="text" id="name" name="name" required
                     class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200 text-white placeholder-zinc-500"
-                    placeholder="Ej: Producto A">
+                    placeholder="Ej: Harina o compra sin inventario">
                 @error('name')
                     <p class="mt-1 text-sm text-red-500 font-medium">{{ $message }}</p>
                 @enderror
             </div>
+            <div>
+                <label for="ingredient_id" class="block text-sm font-medium text-zinc-300 mb-1">Vincular al inventario (opcional)</label>
+                <select id="ingredient_id" name="ingredient_id"
+                    class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg text-white">
+                    <option value="">No actualizar inventario</option>
+                    @foreach ($ingredients as $ingredient)
+                        <option value="{{ $ingredient->id }}">{{ $ingredient->name }} ({{ $ingredient->base_unit }})</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-xs text-zinc-500">Al vincular, esta compra sumará existencias automáticamente.</p>
+            </div>
             <!-- Campo Cantidad -->
             <div>
                 <label for="cantidad" class="block text-sm font-medium text-zinc-300 mb-1">
-                    Cantidad <span class="text-red-500">*</span>
+                    Cantidad comprada <span class="text-red-500">*</span>
                 </label>
-                <input type="number" id="cantidad" name="cantidad" required
+                <div class="grid grid-cols-[1fr_auto] gap-2">
+                    <input type="number" id="cantidad" name="cantidad" min="0.001" step="0.001" required
                     class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200 text-white placeholder-zinc-500"
                     placeholder="Ej: 10">
+                    <select name="unit" aria-label="Unidad comprada" class="rounded-lg border border-zinc-700 bg-zinc-800 px-3 text-white">
+                        @foreach ($units as $value => $label)
+                            <option value="{{ $value }}">{{ $value }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 @error('cantidad')
                     <p class="mt-1 text-sm text-red-500 font-medium">{{ $message }}</p>
                 @enderror

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Buy;
 use App\Models\BuyDetails;
+use App\Services\InventoryService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -74,11 +75,17 @@ class CompraController extends Controller
         }
     }
 
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id, InventoryService $inventory)
     {
-        $buy = Buy::findOrFail($id);
-        DB::transaction(function () use ($buy): void {
-            BuyDetails::where('buy_id', $buy->id)->delete();
+        DB::transaction(function () use ($id, $request, $inventory): void {
+            $buy = Buy::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+            $details = BuyDetails::query()->where('buy_id', $buy->id)->lockForUpdate()->get();
+
+            foreach ($details as $detail) {
+                $inventory->reversePurchaseDetail($detail, $request->user());
+            }
+
+            $details->each->delete();
             $buy->delete();
         });
 

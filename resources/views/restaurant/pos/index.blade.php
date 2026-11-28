@@ -15,6 +15,11 @@
             @if (session('success'))
                 <div role="status" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{{ session('success') }}</div>
             @endif
+            @if (session('stock_warning'))
+                <div role="alert" class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                    La venta fue registrada, pero estos insumos quedaron en el mínimo o por debajo: {{ implode(', ', session('stock_warning')) }}.
+                </div>
+            @endif
             @if ($errors->any())
                 <div role="alert" class="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ $errors->first() }}</div>
             @endif

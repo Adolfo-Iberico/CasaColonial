@@ -17,9 +17,16 @@ class KitchenDisplay extends Component
         abort_unless($user->hasPermission('kds.update'), 403);
 
         DB::transaction(function () use ($itemId, $user): void {
+            $orderId = OrderItem::query()->whereKey($itemId)->value('order_id');
+            $order = Order::query()->whereKey($orderId)->lockForUpdate()->firstOrFail();
             $item = OrderItem::query()->whereKey($itemId)->lockForUpdate()->firstOrFail();
             $this->authorizeStation($user, $item->station);
-            $order = Order::query()->whereKey($item->order_id)->lockForUpdate()->firstOrFail();
+
+            if ($item->order_id !== $order->id || in_array($order->status, ['completed', 'cancelled'], true)) {
+                throw ValidationException::withMessages([
+                    'item' => 'Esta comanda ya no está disponible en cocina.',
+                ]);
+            }
 
             if (! in_array($item->status, ['pending', 'preparing'], true)) {
                 throw ValidationException::withMessages([
@@ -39,7 +46,7 @@ class KitchenDisplay extends Component
                 ]);
             }
 
-            $statuses = $order->items()->pluck('status');
+            $statuses = $order->items()->where('status', '!=', 'cancelled')->pluck('status');
 
             if ($statuses->every(fn (string $status): bool => $status === 'ready')) {
                 $order->status = 'ready';

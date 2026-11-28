@@ -11,6 +11,7 @@ use App\Models\OrderPayment;
 use App\Models\Product;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\InventoryService;
 use App\Services\OrderCreationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -110,7 +111,8 @@ class PointOfSaleController extends Controller
 
     public function storeOrder(
         StoreRestaurantOrderRequest $request,
-        OrderCreationService $orderCreation
+        OrderCreationService $orderCreation,
+        InventoryService $inventory
     ): RedirectResponse {
         if (! $this->openSessionFor($request->user()->id)) {
             return back()->withErrors([
@@ -121,8 +123,12 @@ class PointOfSaleController extends Controller
         $data = $request->validated();
         $data['document_type'] ??= 'boleta';
         $order = $orderCreation->create($data, $request->user());
+        $stockWarnings = $inventory->lowStockNamesForOrder($order);
+        $redirect = redirect()->route('pos.index')->with('success', "Venta #{$order->id} registrada. Puedes cobrarla en esta pantalla.");
 
-        return redirect()->route('pos.index')->with('success', "Venta #{$order->id} registrada. Puedes cobrarla en esta pantalla.");
+        return $stockWarnings === []
+            ? $redirect
+            : $redirect->with('stock_warning', $stockWarnings);
     }
 
     public function storePayment(Request $request, Order $order): RedirectResponse

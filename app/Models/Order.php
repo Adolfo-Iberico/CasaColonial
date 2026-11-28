@@ -20,15 +20,19 @@ class Order extends Model
         'status',
         'document_type',
         'customer_document',
+        'cancelled_by',
+        'cancelled_at',
+        'cancellation_reason',
     ];
 
     protected function casts(): array
     {
         return [
             'total' => 'decimal:2',
+            'cancelled_at' => 'datetime',
         ];
     }
- 
+
     public function customer()
     {
         return $this->belongsTo(Customer::class);

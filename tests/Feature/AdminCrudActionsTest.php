@@ -216,17 +216,17 @@ class AdminCrudActionsTest extends TestCase
             ->delete(route('admin.proveedor.destroy', $suppliers[1]))
             ->assertRedirect(route('admin.proveedor.index'));
         $this->actingAs($users[0])
-            ->delete(route('admin.orden.destroy', $orders[0]))
+            ->delete(route('admin.orden.destroy', $orders[0]), ['reason' => 'Registro duplicado'])
             ->assertRedirect(route('admin.orden.index'));
         $this->actingAs($users[0])
             ->delete(route('admin.customers.destroy', $customers[0]))
-            ->assertRedirect(route('admin.customers.index'));
+            ->assertSessionHasErrors('customer');
         $this->actingAs($users[0])
-            ->delete(route('admin.orden.destroy', $orders[1]))
+            ->delete(route('admin.orden.destroy', $orders[1]), ['reason' => 'Registro duplicado'])
             ->assertRedirect(route('admin.orden.index'));
         $this->actingAs($users[0])
             ->delete(route('admin.mesas.destroy', $tables[1]))
-            ->assertRedirect(route('admin.mesas.index'));
+            ->assertSessionHasErrors('table');
 
         $this->assertDatabaseMissing('buy_details', ['id' => $details[0]->id]);
         $this->assertDatabaseMissing('buys', ['id' => $buys[0]->id]);
@@ -234,9 +234,9 @@ class AdminCrudActionsTest extends TestCase
         $this->assertDatabaseMissing('suppliers', ['id' => $suppliers[1]->id]);
         $this->assertDatabaseMissing('buys', ['id' => $buys[1]->id]);
         $this->assertDatabaseMissing('buy_details', ['id' => $details[1]->id]);
-        $this->assertDatabaseMissing('orders', ['id' => $orders[0]->id]);
-        $this->assertDatabaseMissing('orders', ['id' => $orders[1]->id]);
-        $this->assertDatabaseMissing('customers', ['id' => $customers[0]->id]);
-        $this->assertDatabaseMissing('tables', ['id' => $tables[1]->id]);
+        $this->assertDatabaseHas('orders', ['id' => $orders[0]->id, 'status' => 'cancelled']);
+        $this->assertDatabaseHas('orders', ['id' => $orders[1]->id, 'status' => 'cancelled']);
+        $this->assertDatabaseHas('customers', ['id' => $customers[0]->id]);
+        $this->assertDatabaseHas('tables', ['id' => $tables[1]->id]);
     }
 }

@@ -49,6 +49,7 @@
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Cliente</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Mesa</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Plato</th>
+                        <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Estado</th>
                         @if (auth()->user()->hasPermission('dashboard.financials'))
                             <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Total</th>
                             <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Método de pago</th>
@@ -62,9 +63,15 @@
                     @foreach ($orders as $order)
                         <tr>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $loop->iteration }}</td>
-                            <td class="px-4 py-4 text-sm text-zinc-300">{{ $order->customer->name }}</td>
-                            <td class="px-4 py-4 text-sm text-zinc-300">{{ $order->table->nro_mesas }}</td>
+                            <td class="px-4 py-4 text-sm text-zinc-300">{{ $order->customer?->name ?? '—' }}</td>
+                            <td class="px-4 py-4 text-sm text-zinc-300">{{ $order->table?->nro_mesas ?? '—' }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $order->nombre_plato }}</td>
+                            <td class="px-4 py-4 text-sm text-zinc-300">
+                                {{ $order->statusLabel() }}
+                                @if ($order->status === 'cancelled' && $order->cancellation_reason)
+                                    <span class="mt-1 block text-xs text-zinc-500">{{ $order->cancellation_reason }}</span>
+                                @endif
+                            </td>
                             @if (auth()->user()->hasPermission('dashboard.financials'))
                                 <td class="px-4 py-4 text-sm text-zinc-300">{{ $order->total }}</td>
                                 <td class="px-4 py-4 text-sm text-zinc-300">{{ $order->metodo_pago }}</td>
@@ -85,9 +92,13 @@
                                 @endif
 
                                 <!-- Botón Eliminar -->
-                                @if (auth()->user()->hasPermission('orders.delete'))
-                                    <button onclick="confirmDelete({{ $order->id }})"
-                                        class="text-red-500 hover:text-red-400">
+                                @if (
+                                    auth()->user()->hasPermission('orders.delete')
+                                    && ! in_array($order->status, ['completed', 'cancelled'], true)
+                                    && $order->payments->isEmpty()
+                                )
+                                    <button onclick="confirmCancel({{ $order->id }})"
+                                        class="text-red-500 hover:text-red-400" aria-label="Anular orden">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20"
                                         fill="currentColor">
                                         <path fill-rule="evenodd"
@@ -102,6 +113,7 @@
                                     class="hidden">
                                     @csrf
                                     @method('DELETE')
+                                    <input type="hidden" name="reason">
                                 </form>
                                 @endif
                                 </td>
@@ -206,11 +218,15 @@
 </div>
 
 <script>
-    // Función para confirmar eliminación
-    function confirmDelete(id) {
+    function confirmCancel(id) {
         Swal.fire({
-            title: '¿Eliminar pedido?',
-            text: "¡No podrás revertir esto!",
+            title: '¿Anular orden?',
+            input: 'text',
+            inputLabel: 'Motivo de anulación',
+            inputPlaceholder: 'Escribe el motivo',
+            inputAttributes: { maxlength: 255, required: true },
+            inputValidator: (value) => !value?.trim() ? 'Indica el motivo de anulación.' : undefined,
+            text: 'Se revertirá el consumo de inventario y se conservará el historial.',
             icon: 'warning',
             background: '#18181b',
             color: '#f4f4f5',
@@ -218,14 +234,16 @@
             confirmButtonColor: '#3b82f6',
             cancelButtonColor: '#6b7280',
             showCancelButton: true,
-            confirmButtonText: 'Sí, eliminar',
+            confirmButtonText: 'Sí, anular',
             cancelButtonText: 'Cancelar',
             customClass: {
                 popup: 'rounded-lg shadow-lg'
             }
         }).then((result) => {
             if (result.isConfirmed) {
-                document.getElementById('delete-form-' + id).submit();
+                const form = document.getElementById('delete-form-' + id);
+                form.querySelector('[name="reason"]').value = result.value.trim();
+                form.submit();
             }
         });
     }

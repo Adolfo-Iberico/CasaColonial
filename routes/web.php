@@ -1,15 +1,15 @@
 <?php
 
-use App\Http\Controllers\Admin\{
-    ClienteController,
-    CompraController,
-    DetalleCompraController,
-    MesaController,
-    OrdenController,
-    ProveedorController,
-    MenuProductController,
-    UserManagementController,
-};
+use App\Http\Controllers\Admin\ClienteController;
+use App\Http\Controllers\Admin\CompraController;
+use App\Http\Controllers\Admin\DetalleCompraController;
+use App\Http\Controllers\Admin\InventoryController;
+use App\Http\Controllers\Admin\MenuProductController;
+use App\Http\Controllers\Admin\MesaController;
+use App\Http\Controllers\Admin\OrdenController;
+use App\Http\Controllers\Admin\ProveedorController;
+use App\Http\Controllers\Admin\RecipeController;
+use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Restaurant\ComandaController;
 use App\Http\Controllers\Restaurant\KitchenDisplayController;
@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
 // Rutas generales
-Route::get('/', fn() => view('welcome'))->name('home');
+Route::get('/', fn () => view('welcome'))->name('home');
 
 Route::get('dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified', 'permission:dashboard.view'])
@@ -39,6 +39,12 @@ Route::middleware(['auth', 'permission:comandas.view'])->prefix('comandas')->nam
     Route::get('/', [ComandaController::class, 'index'])->name('index');
     Route::post('/orders', [ComandaController::class, 'store'])
         ->middleware('permission:comandas.create')->name('orders.store');
+    Route::post('/orders/{order}/items', [ComandaController::class, 'appendItems'])
+        ->middleware('permission:comandas.create')->name('orders.items.store');
+    Route::post('/orders/{order}/items/{item}/cancel', [ComandaController::class, 'cancelItem'])
+        ->middleware('permission:comandas.update')->name('orders.items.cancel');
+    Route::post('/orders/{order}/cancel', [ComandaController::class, 'cancel'])
+        ->middleware('permission:comandas.update')->name('orders.cancel');
     Route::post('/orders/{order}/served', [ComandaController::class, 'markServed'])
         ->middleware('permission:comandas.update')->name('orders.served');
 });
@@ -91,6 +97,15 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::post('menu', [MenuProductController::class, 'store'])->middleware('permission:menu.manage')->name('menu.store');
     Route::put('menu/{product}', [MenuProductController::class, 'update'])->middleware('permission:menu.manage')->name('menu.update');
     Route::delete('menu/{product}', [MenuProductController::class, 'destroy'])->middleware('permission:menu.manage')->name('menu.destroy');
+
+    Route::get('inventory', [InventoryController::class, 'index'])->middleware('permission:inventory.view')->name('inventory.index');
+    Route::post('inventory/ingredients', [InventoryController::class, 'store'])->middleware('permission:inventory.manage')->name('inventory.ingredients.store');
+    Route::put('inventory/ingredients/{ingredient}', [InventoryController::class, 'update'])->middleware('permission:inventory.manage')->name('inventory.ingredients.update');
+    Route::post('inventory/ingredients/{ingredient}/adjustments', [InventoryController::class, 'adjust'])->middleware('permission:inventory.manage')->name('inventory.ingredients.adjustments.store');
+
+    Route::get('recipes', [RecipeController::class, 'index'])->middleware('permission:recipes.manage')->name('recipes.index');
+    Route::post('recipes/{product}/ingredients', [RecipeController::class, 'store'])->middleware('permission:recipes.manage')->name('recipes.ingredients.store');
+    Route::delete('recipes/{product}/ingredients/{recipe}', [RecipeController::class, 'destroy'])->middleware('permission:recipes.manage')->name('recipes.ingredients.destroy');
 
     Route::get('orden', [OrdenController::class, 'index'])->middleware('permission:orders.view')->name('orden.index');
     Route::post('orden', [OrdenController::class, 'store'])->middleware('permission:orders.create')->name('orden.store');

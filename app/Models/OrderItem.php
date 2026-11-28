@@ -15,6 +15,9 @@ class OrderItem extends Model
         'status',
         'started_at',
         'ready_at',
+        'cancelled_by',
+        'cancelled_at',
+        'cancellation_reason',
     ];
 
     protected function casts(): array
@@ -23,6 +26,7 @@ class OrderItem extends Model
             'unit_price' => 'decimal:2',
             'started_at' => 'datetime',
             'ready_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 

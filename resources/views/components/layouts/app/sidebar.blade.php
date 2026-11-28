@@ -46,14 +46,25 @@
                     </flux:navlist.group>
                 @endif
 
-                @if (auth()->user()->hasPermission('suppliers.manage') || auth()->user()->hasPermission('purchases.manage') || auth()->user()->hasPermission('menu.manage') || auth()->user()->hasPermission('orders.view') || auth()->user()->hasPermission('users.manage'))
+                @if (auth()->user()->hasPermission('inventory.view') || auth()->user()->hasPermission('recipes.manage') || auth()->user()->hasPermission('purchases.manage'))
+                    <flux:navlist.group :heading="__('Inventario y compras')" class="grid">
+                        @if (auth()->user()->hasPermission('inventory.view'))
+                            <flux:navlist.item icon="archive-box" :href="route('admin.inventory.index')" :current="request()->routeIs('admin.inventory.*')" wire:navigate>{{ __('Inventario') }}</flux:navlist.item>
+                        @endif
+                        @if (auth()->user()->hasPermission('recipes.manage'))
+                            <flux:navlist.item icon="clipboard-document-list" :href="route('admin.recipes.index')" :current="request()->routeIs('admin.recipes.*')" wire:navigate>{{ __('Recetas') }}</flux:navlist.item>
+                        @endif
+                        @if (auth()->user()->hasPermission('purchases.manage'))
+                            <flux:navlist.item icon="shopping-bag" :href="route('admin.compra.index')" :current="request()->routeIs('admin.compra.*')" wire:navigate>{{ __('Compras') }}</flux:navlist.item>
+                            <flux:navlist.item icon="tag" :href="route('admin.detalle.index')" :current="request()->routeIs('admin.detalle.*')" wire:navigate>{{ __('Detalles de Compra') }}</flux:navlist.item>
+                        @endif
+                    </flux:navlist.group>
+                @endif
+
+                @if (auth()->user()->hasPermission('suppliers.manage') || auth()->user()->hasPermission('menu.manage') || auth()->user()->hasPermission('orders.view') || auth()->user()->hasPermission('users.manage'))
                     <flux:navlist.group :heading="__('Gestión administrativa')" class="grid">
                         @if (auth()->user()->hasPermission('suppliers.manage'))
                             <flux:navlist.item icon="truck" :href="route('admin.proveedor.index')" :current="request()->routeIs('admin.proveedor.index')" wire:navigate>{{ __('Proveedores') }}</flux:navlist.item>
-                        @endif
-                        @if (auth()->user()->hasPermission('purchases.manage'))
-                            <flux:navlist.item icon="shopping-bag" :href="route('admin.compra.index')" :current="request()->routeIs('admin.compra.index')" wire:navigate>{{ __('Compras') }}</flux:navlist.item>
-                            <flux:navlist.item icon="tag" :href="route('admin.detalle.index')" :current="request()->routeIs('admin.detalle.index')" wire:navigate>{{ __('Detalles de Compra') }}</flux:navlist.item>
                         @endif
                         @if (auth()->user()->hasPermission('menu.manage'))
                             <flux:navlist.item icon="book-open" :href="route('admin.menu.index')" :current="request()->routeIs('admin.menu.*')" wire:navigate>{{ __('Carta') }}</flux:navlist.item>

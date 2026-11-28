@@ -17,6 +17,12 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
 - Apertura y cierre de caja por usuario, con efectivo esperado, contado y diferencia.
 - Carta de productos con precio y estación de preparación; cada venta guarda el precio y nombre aplicados.
 - Estados de mesa derivados de las órdenes: libre, ocupada, por cobrar o fuera de servicio.
+- Inventario de insumos con unidades base, stock mínimo, alertas y registro de movimientos.
+- Recetas ligadas a productos; al crear/enviar una comanda se descuentan automáticamente sus insumos.
+- Compras vinculables opcionalmente a insumos: recibir, editar o eliminar una compra actualiza o revierte el stock.
+- Conversión automática entre kg/g y L/ml; las ventas no se bloquean por falta de stock y pueden dejar saldo negativo con alerta.
+- Permite agregar productos a una comanda abierta y descontar la receta solo de los ítems nuevos.
+- Anulación de ítems o comandas sin cobros, con motivo, usuario, fecha y reversión trazable del inventario; los registros se conservan.
 
 ## Tecnologías
 
@@ -109,12 +115,15 @@ Las cuentas nuevas se crean desde `/admin/users`, disponible solo para administr
 | Cajero / Barra | POS, apertura/cierre de caja, cobros, comandas, mesas y dashboard financiero |
 | Mozo | Comandas, toma de pedidos, mapa de mesas y actualización de entrega |
 | Barista | KDS de barra |
-| Cocinero / Ayudante de cocina | KDS de cocina |
-| Panadero / Pastelero, repartidor y limpieza | Dashboard; las funciones específicas de producción, delivery y checklists quedan para fases posteriores |
+| Cocinero / Ayudante de cocina | KDS de cocina, inventario, compras y recetas |
+| Panadero / Pastelero | Inventario, compras y recetas |
+| Repartidor y limpieza | Dashboard; delivery y checklists quedan para fases posteriores |
 
 Compras, proveedores y sus detalles siguen siendo módulos administrativos. Antes de vender, la administración debe cargar los productos, precios y estaciones en `/admin/menu`. El KDS separa automáticamente los pedidos de barra y cocina y se actualiza cada cinco segundos; avisa visualmente cuando un producto lleva diez minutos o más esperando.
 
-El POS puede registrar si corresponde boleta o factura y guardar el RUC indicado, pero **todavía no emite comprobantes ni se conecta con SUNAT**. La integración requiere escoger un proveedor de facturación y configurar credenciales. Tampoco se incluyen aún inventario, recetas, producción, delivery, asistencia ni checklists.
+El POS puede registrar si corresponde boleta o factura y guardar el RUC indicado, pero **todavía no emite comprobantes ni se conecta con SUNAT**. La integración requiere escoger un proveedor de facturación y configurar credenciales. Producción por lotes, delivery, asistencia y checklists quedan para fases posteriores.
+
+Las existencias se guardan en kg, L o unidades. Las recetas y compras aceptan kg/g, L/ml o unidades según corresponda. Los detalles de compras pueden quedar sin vínculo a inventario; solo los vinculados generan movimientos de stock. Las recetas se descuentan al enviar una comanda o agregarle productos; cada ítem mantiene su movimiento idempotente. Se pueden anular ítems o comandas sin cobros, dejando motivo y responsable registrados y revirtiendo el consumo una sola vez. Una alerta indica cuando un insumo llega al mínimo o queda bajo cero.
 
 Para crear el primer administrador de forma interactiva, ejecuta:
 
@@ -153,6 +162,8 @@ Las rutas administrativas requieren autenticación y están bajo `/admin`:
 | `/admin/detalle`   | Detalle de compras |
 | `/admin/mesas`     | Mesas              |
 | `/admin/menu`      | Carta de productos (administradores) |
+| `/admin/inventory` | Inventario de insumos |
+| `/admin/recipes`   | Recetas de productos |
 | `/admin/orden`     | Órdenes            |
 | `/admin/users`    | Gestión de usuarios (administradores) |
 | `/pos`             | POS y caja (cajero/administrador) |

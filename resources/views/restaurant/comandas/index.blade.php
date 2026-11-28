@@ -15,6 +15,11 @@
             @if (session('success'))
                 <div role="status" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{{ session('success') }}</div>
             @endif
+            @if (session('stock_warning'))
+                <div role="alert" class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                    Se envió la comanda, pero estos insumos quedaron en el mínimo o por debajo: {{ implode(', ', session('stock_warning')) }}.
+                </div>
+            @endif
             @if ($errors->any())
                 <div role="alert" class="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ $errors->first() }}</div>
             @endif
@@ -154,6 +159,25 @@
                                         <span class="text-zinc-200">{{ $item->quantity }} × {{ $item->product_name }}</span>
                                         <span class="text-zinc-500">{{ $item->station === 'bar' ? 'Barra' : 'Cocina' }} · {{ $item->statusLabel() }}</span>
                                     </li>
+                                    @if (
+                                        auth()->user()->hasPermission('comandas.update')
+                                        && $item->status !== 'cancelled'
+                                        && $order->payments->isEmpty()
+                                        && ! in_array($order->status, ['completed', 'cancelled'], true)
+                                    )
+                                        <li class="pl-4">
+                                            <form action="{{ route('comandas.orders.items.cancel', [$order, $item]) }}" method="POST" class="flex flex-wrap gap-2">
+                                                @csrf
+                                                <input name="reason" required maxlength="255" placeholder="Motivo para anular este producto"
+                                                    class="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-500">
+                                                <button class="rounded-lg border border-rose-500/30 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/10">Anular producto</button>
+                                            </form>
+                                        </li>
+                                    @elseif ($item->status === 'cancelled')
+                                        <li class="pl-4 text-xs text-zinc-500">
+                                            Anulado: {{ $item->cancellation_reason }}
+                                        </li>
+                                    @endif
                                 @endforeach
                             </ul>
                             @if (auth()->user()->hasPermission('dashboard.financials'))
@@ -165,6 +189,45 @@
                                 <form action="{{ route('comandas.orders.served', $order) }}" method="POST" class="mt-4">
                                     @csrf
                                     <button class="w-full rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-500">Marcar entregada</button>
+                                </form>
+                            @endif
+                            @if (
+                                auth()->user()->hasPermission('comandas.create')
+                                && $order->payments->isEmpty()
+                                && ! in_array($order->status, ['completed', 'cancelled'], true)
+                                && $products->isNotEmpty()
+                            )
+                                <details class="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
+                                    <summary class="cursor-pointer text-sm font-medium text-indigo-300">Agregar productos</summary>
+                                    <form action="{{ route('comandas.orders.items.store', $order) }}" method="POST" class="mt-4 space-y-3">
+                                        @csrf
+                                        <div class="max-h-56 space-y-2 overflow-y-auto">
+                                            @foreach ($products as $product)
+                                                <label class="flex items-center justify-between gap-3 rounded-lg border border-zinc-800 p-2">
+                                                    <span class="min-w-0">
+                                                        <span class="block truncate text-sm text-white">{{ $product->name }}</span>
+                                                        <span class="text-xs text-zinc-500">{{ $product->station === 'bar' ? 'Barra' : 'Cocina' }} · S/ {{ number_format($product->price, 2) }}</span>
+                                                    </span>
+                                                    <input aria-label="Cantidad de {{ $product->name }} para comanda {{ $order->id }}" type="number"
+                                                        name="items[{{ $product->id }}]" min="0" max="50" value="0"
+                                                        class="w-16 rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-2 text-center text-white">
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                        <button class="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Enviar ítems agregados</button>
+                                    </form>
+                                </details>
+                            @endif
+                            @if (
+                                auth()->user()->hasPermission('comandas.update')
+                                && $order->payments->isEmpty()
+                                && ! in_array($order->status, ['completed', 'cancelled'], true)
+                            )
+                                <form action="{{ route('comandas.orders.cancel', $order) }}" method="POST" class="mt-4 flex flex-wrap gap-2 border-t border-zinc-800 pt-4">
+                                    @csrf
+                                    <input name="reason" required maxlength="255" placeholder="Motivo para anular la comanda"
+                                        class="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder-zinc-500">
+                                    <button class="rounded-lg border border-rose-500/30 px-4 py-2 text-sm font-medium text-rose-300 hover:bg-rose-500/10">Anular comanda</button>
                                 </form>
                             @endif
                         </article>

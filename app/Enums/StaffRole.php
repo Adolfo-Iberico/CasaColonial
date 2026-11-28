@@ -74,7 +74,22 @@ enum StaffRole: string
                 'kds.view',
                 'kds.update',
             ],
-            self::Cook,
+            self::Cook => [
+                'dashboard.view',
+                'kds.view',
+                'kds.update',
+                'inventory.view',
+                'inventory.manage',
+                'purchases.manage',
+                'recipes.manage',
+            ],
+            self::BakerPastry => [
+                'dashboard.view',
+                'inventory.view',
+                'inventory.manage',
+                'purchases.manage',
+                'recipes.manage',
+            ],
             self::KitchenAssistant => [
                 'dashboard.view',
                 'kds.view',
@@ -85,7 +100,6 @@ enum StaffRole: string
                 'tables.view',
                 'tables.update',
             ],
-            self::BakerPastry,
             self::Delivery => [
                 'dashboard.view',
             ],

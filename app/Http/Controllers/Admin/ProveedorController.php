@@ -85,6 +85,15 @@ class ProveedorController extends Controller
     public function destroy(string $id)
     {
         $supplier = Supplier::findOrFail($id);
+
+        $buyIds = Buy::where('supplier_id', $supplier->id)->pluck('id');
+
+        if (BuyDetails::whereIn('buy_id', $buyIds)->whereNotNull('ingredient_id')->exists()) {
+            return back()->withErrors([
+                'supplier' => 'No se puede eliminar un proveedor con compras vinculadas al inventario.',
+            ]);
+        }
+
         DB::transaction(function () use ($supplier): void {
             $buyIds = Buy::where('supplier_id', $supplier->id)->pluck('id');
             BuyDetails::whereIn('buy_id', $buyIds)->delete();

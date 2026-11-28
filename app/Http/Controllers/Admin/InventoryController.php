@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Ingredient;
+use App\Services\InventoryService;
+use App\Services\InventoryUnitConverter;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class InventoryController extends Controller
+{
+    public function index(): View
+    {
+        return view('admin.inventory.index', [
+            'ingredients' => Ingredient::query()->orderBy('name')->paginate(20),
+            'lowStockIngredients' => Ingredient::query()
+                ->whereColumn('stock_quantity', '<=', 'minimum_stock')
+                ->orderBy('name')
+                ->get(),
+            'baseUnits' => InventoryUnitConverter::baseUnits(),
+            'units' => InventoryUnitConverter::options(),
+        ]);
+    }
+
+    public function store(Request $request, InventoryService $inventory): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', 'unique:ingredients,name'],
+            'base_unit' => ['required', Rule::in(array_keys(InventoryUnitConverter::baseUnits()))],
+            'minimum_stock' => ['required', 'numeric', 'decimal:0,3', 'min:0', 'max:999999999.999'],
+            'initial_stock' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:999999999.999'],
+        ]);
+
+        DB::transaction(function () use ($validated, $request, $inventory): void {
+            $ingredient = Ingredient::create([
+                'name' => $validated['name'],
+                'base_unit' => $validated['base_unit'],
+                'stock_quantity' => 0,
+                'minimum_stock' => $validated['minimum_stock'],
+            ]);
+
+            if ((float) ($validated['initial_stock'] ?? 0) > 0) {
+                $inventory->adjust(
+                    $ingredient,
+                    $validated['initial_stock'],
+                    $ingredient->base_unit,
+                    'opening',
+                    $request->user(),
+                    'Stock inicial'
+                );
+            }
+        });
+
+        return redirect()->route('admin.inventory.index')->with('success', 'Insumo registrado.');
+    }
+
+    public function update(Request $request, Ingredient $ingredient): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('ingredients', 'name')->ignore($ingredient->id)],
+            'minimum_stock' => ['required', 'numeric', 'decimal:0,3', 'min:0', 'max:999999999.999'],
+        ]);
+
+        $ingredient->update($validated);
+
+        return redirect()->route('admin.inventory.index')->with('success', 'Insumo actualizado.');
+    }
+
+    public function adjust(Request $request, Ingredient $ingredient, InventoryService $inventory): RedirectResponse
+    {
+        $validated = $request->validate([
+            'quantity' => ['required', 'numeric', 'decimal:0,3', 'not_in:0', 'between:-999999999.999,999999999.999'],
+            'unit' => ['required', Rule::in(array_keys(InventoryUnitConverter::options()))],
+            'notes' => ['required', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($validated, $ingredient, $request, $inventory): void {
+            $inventory->adjust(
+                $ingredient,
+                $validated['quantity'],
+                $validated['unit'],
+                'adjustment',
+                $request->user(),
+                $validated['notes']
+            );
+        });
+
+        return redirect()->route('admin.inventory.index')->with('success', 'Ajuste de inventario registrado.');
+    }
+}

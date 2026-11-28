@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class StockMovement extends Model
+{
+    protected $fillable = [
+        'ingredient_id',
+        'recorded_by',
+        'type',
+        'quantity',
+        'unit',
+        'reference_type',
+        'reference_id',
+        'order_item_id',
+        'notes',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'decimal:3',
+        ];
+    }
+
+    public function ingredient()
+    {
+        return $this->belongsTo(Ingredient::class);
+    }
+
+    public function recordedBy()
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
+}

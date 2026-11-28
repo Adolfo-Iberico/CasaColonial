@@ -11,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 class OrderCreationService
 {
+    public function __construct(private InventoryService $inventory) {}
+
     public function create(array $data, User $user): Order
     {
         return DB::transaction(function () use ($data, $user): Order {
@@ -103,13 +105,14 @@ class OrderCreationService
             ]);
 
             foreach ($lines as $line) {
-                $order->items()->create([
+                $item = $order->items()->create([
                     'product_id' => $line['product']->id,
                     'product_name' => $line['product']->name,
                     'station' => $line['product']->station,
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
                 ]);
+                $this->inventory->consumeOrderItem($item, $user);
             }
 
             return $order;

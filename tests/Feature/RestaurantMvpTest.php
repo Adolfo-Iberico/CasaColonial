@@ -163,6 +163,12 @@ class RestaurantMvpTest extends TestCase
             ->assertRedirect(route('pos.index'));
 
         $this->actingAs($cashier)
+            ->post(route('comandas.orders.items.store', $order), [
+                'items' => [$product->id => 1],
+            ])
+            ->assertSessionHasErrors('order');
+
+        $this->actingAs($cashier)
             ->post(route('pos.orders.payments.store', $order), [
                 'method' => 'yape',
                 'amount' => '13.00',
@@ -181,7 +187,7 @@ class RestaurantMvpTest extends TestCase
 
         $administrator = User::factory()->create(['role' => 'administrator']);
         $this->actingAs($administrator)
-            ->delete(route('admin.orden.destroy', $order))
+            ->delete(route('admin.orden.destroy', $order), ['reason' => 'Intento de anulación'])
             ->assertSessionHasErrors('order');
 
         $this->actingAs($cashier)
