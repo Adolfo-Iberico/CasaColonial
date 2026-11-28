@@ -17,34 +17,6 @@ class OrdenController extends Controller
         return view('admin.orden.index');
     }
 
-    public function store(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'customer_id' => 'required|exists:customers,id', // Debe ser un ID de cliente válido 📚
-            'table_id' => 'required|exists:tables,id', // Debe ser un ID de mesa válido 🏭
-            'nombre_plato' => 'required|string|max:255', // Nombre del plato es obligatorio ✍️
-            'total' => 'required|numeric|min:0',
-            'metodo_pago' => 'required|string|max:255', // Método de pago es obligatorio 💳
-        ]);
-
-        try {
-            $validator->validate();
-            $order = Order::create([
-                'customer_id' => $request->customer_id,
-                'table_id' => $request->table_id,
-                'created_by' => $request->user()->id,
-                'nombre_plato' => $request->nombre_plato,
-                'total' => $request->total,
-                'metodo_pago' => $request->metodo_pago,
-                'status' => 'completed',
-            ]);
-
-            return redirect()->route('admin.orden.index')->with('success', 'Orden creada exitosamente.');
-        } catch (ValidationException $e) {
-            return back()->withErrors($e->validator->errors())->withInput();
-        }
-    }
-
     public function update(Request $request, string $id)
     {
         $order = Order::findOrFail($id);

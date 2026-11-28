@@ -451,7 +451,7 @@ class InventoryWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_administrator_can_close_served_orders_as_uncollectible_or_courtesy_without_payment(): void
+    public function test_administrator_can_close_served_orders_and_write_off_unpaid_balance(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
         $cashier = User::factory()->create(['role' => 'cashier_bar']);
@@ -527,7 +527,7 @@ class InventoryWorkflowTest extends TestCase
 
         $paidOrder = Order::create([
             'nombre_plato' => 'Orden con abono',
-            'total' => '12.00',
+            'total' => '50.00',
             'metodo_pago' => 'Pendiente',
             'status' => 'served',
         ]);
@@ -541,18 +541,27 @@ class InventoryWorkflowTest extends TestCase
             'cash_session_id' => $cashSession->id,
             'recorded_by' => $cashier->id,
             'method' => 'cash',
-            'amount' => '1.00',
+            'amount' => '20.00',
             'paid_at' => now(),
         ]);
 
         $this->actingAs($admin)
             ->post(route('admin.orden.close-without-payment', $paidOrder), [
                 'closure_type' => 'courtesy',
-                'reason' => 'Debe rechazarse por tener un abono',
+                'reason' => 'Cliente se retiró después de abonar',
             ])
-            ->assertSessionHasErrors('order');
+            ->assertRedirect(route('admin.orden.index'));
 
-        $this->assertDatabaseHas('orders', ['id' => $paidOrder->id, 'status' => 'served']);
+        $this->assertDatabaseHas('orders', [
+            'id' => $paidOrder->id,
+            'status' => 'courtesy',
+            'written_off_amount' => '30.00',
+        ]);
+        $this->assertSame(0.0, $paidOrder->fresh()->balanceDue());
+        $this->assertDatabaseHas('order_payments', [
+            'order_id' => $paidOrder->id,
+            'amount' => '20.00',
+        ]);
     }
 
     public function test_delivered_orders_cannot_be_cancelled_by_item_or_order(): void

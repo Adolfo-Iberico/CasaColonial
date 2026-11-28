@@ -72,6 +72,9 @@
                                     <span class="mt-1 block text-xs text-zinc-500">{{ $order->cancellation_reason }}</span>
                                 @elseif (in_array($order->status, ['courtesy', 'uncollectible'], true) && $order->closure_reason)
                                     <span class="mt-1 block text-xs text-zinc-500">{{ $order->closure_reason }}</span>
+                                <span class="mt-1 block text-xs text-amber-400">
+                                    Saldo castigado: ${{ number_format((float) $order->written_off_amount, 2) }}
+                                </span>
                                     <span class="mt-1 block text-xs text-zinc-500">
                                         Cerrada por {{ $order->closedWithoutPaymentBy?->name ?? 'usuario eliminado' }}
                                         @if ($order->closed_without_payment_at)
@@ -128,11 +131,11 @@
                                 @if (
                                     auth()->user()->isAdmin()
                                     && $order->status === 'served'
-                                    && $order->payments->isEmpty()
+                                    && $order->balanceDue() > 0
                                 )
                                     <details class="mt-2 text-left">
                                         <summary class="cursor-pointer text-amber-400 hover:text-amber-300">
-                                            Cerrar sin cobro
+                                            Cerrar saldo pendiente (${{ number_format($order->balanceDue(), 2) }})
                                         </summary>
                                         <form action="{{ route('admin.orden.close-without-payment', $order) }}" method="POST" class="mt-2 space-y-2">
                                             @csrf

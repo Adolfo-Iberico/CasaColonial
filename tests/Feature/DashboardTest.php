@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Buy;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\CashSession;
 use App\Models\Supplier;
 use App\Models\Table;
 use App\Models\User;
@@ -66,17 +67,48 @@ class DashboardTest extends TestCase
             'table_id' => $table->id,
             'nombre_plato' => 'Cortesía',
             'total' => 100,
+            'written_off_amount' => 100,
             'metodo_pago' => 'Pendiente',
             'status' => 'courtesy',
+        ]);
+        $cashSession = CashSession::create([
+            'opened_by' => $user->id,
+            'opening_amount' => '0.00',
+            'status' => 'open',
+            'opened_at' => now(),
+        ]);
+        $paidOrder = Order::create([
+            'customer_id' => $customer->id,
+            'table_id' => $table->id,
+            'nombre_plato' => 'Venta parcialmente cobrada',
+            'total' => '80.00',
+            'written_off_amount' => '30.00',
+            'metodo_pago' => 'Mixto',
+            'status' => 'uncollectible',
+            'closed_without_payment_at' => now(),
+        ]);
+        $paidOrder->payments()->create([
+            'cash_session_id' => $cashSession->id,
+            'recorded_by' => $user->id,
+            'method' => 'cash',
+            'amount' => '50.00',
+            'paid_at' => now(),
         ]);
 
         $this->actingAs($user)
             ->get('/dashboard')
             ->assertOk()
-            ->assertViewHas('salesThisMonth', 45.5)
+            ->assertViewHas('salesThisMonth', 95.5)
+            ->assertViewHas('collectionsThisMonth', 50.0)
+            ->assertViewHas('writtenOffThisMonth', 30.0)
+            ->assertViewHas('closedWithoutPaymentCount', 1)
             ->assertViewHas('paymentMethods', fn ($methods) => $methods->pluck('name')->all() === ['Efectivo'])
-            ->assertSee('Ventas del mes')
-            ->assertSee('$45.50')
+            ->assertSee('Ventas registradas del mes')
+            ->assertSee('$95.50')
+            ->assertSee('Cobros recibidos del mes')
+            ->assertSee('$50.00')
+            ->assertSee('Cortesías e incobrables del mes')
+            ->assertSee('$30.00')
             ->assertSee('Órdenes de hoy')
             ->assertSee('Mesas disponibles')
             ->assertSee('Lomo saltado')

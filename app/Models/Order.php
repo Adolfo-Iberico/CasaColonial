@@ -17,6 +17,7 @@ class Order extends Model
         'created_by',
         'nombre_plato',
         'total',
+        'written_off_amount',
         'metodo_pago',
         'service_type',
         'status',
@@ -34,6 +35,7 @@ class Order extends Model
     {
         return [
             'total' => 'decimal:2',
+            'written_off_amount' => 'decimal:2',
             'cancelled_at' => 'datetime',
             'closed_without_payment_at' => 'datetime',
         ];
@@ -75,7 +77,11 @@ class Order extends Model
 
     public function balanceDue(): float
     {
-        return max(0, ((int) round((float) $this->total * 100) - (int) round($this->amountPaid() * 100)) / 100);
+        $balanceCents = (int) round((float) $this->total * 100)
+            - (int) round($this->amountPaid() * 100)
+            - (int) round((float) $this->written_off_amount * 100);
+
+        return max(0, $balanceCents / 100);
     }
 
     public function isPaid(): bool

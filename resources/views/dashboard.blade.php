@@ -16,13 +16,45 @@
                 <article class="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-lg">
                     <div class="flex items-start justify-between">
                         <div>
-                            <p class="text-sm text-zinc-400">Ventas del mes</p>
+                            <p class="text-sm text-zinc-400">Ventas registradas del mes</p>
                             <p class="mt-3 text-3xl font-bold text-white">${{ number_format($salesThisMonth, 2) }}</p>
-                            <p class="mt-2 text-xs text-zinc-500">Total de órdenes registradas este mes</p>
+                            <p class="mt-2 text-xs text-zinc-500">Órdenes no anuladas, menos saldos castigados</p>
                         </div>
                         <span class="rounded-xl bg-emerald-500/10 p-3 text-emerald-400">
                             <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 14l4-4 4 3 6-7" />
+                            </svg>
+                        </span>
+                    </div>
+                </article>
+
+                <article class="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-lg">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-sm text-zinc-400">Cobros recibidos del mes</p>
+                            <p class="mt-3 text-3xl font-bold text-white">${{ number_format($collectionsThisMonth, 2) }}</p>
+                            <p class="mt-2 text-xs text-zinc-500">Pagos registrados durante este mes</p>
+                        </div>
+                        <span class="rounded-xl bg-cyan-500/10 p-3 text-cyan-400">
+                            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-4-8h6a2 2 0 1 1 0 4H9a2 2 0 1 0 0 4h7M4 5h16M4 19h16" />
+                            </svg>
+                        </span>
+                    </div>
+                </article>
+            @endif
+
+            @if (auth()->user()->isAdmin())
+                <article class="rounded-2xl border border-amber-900/60 bg-zinc-900 p-5 shadow-lg">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-sm text-amber-300">Cortesías e incobrables del mes</p>
+                            <p class="mt-3 text-3xl font-bold text-white">${{ number_format($writtenOffThisMonth, 2) }}</p>
+                            <p class="mt-2 text-xs text-zinc-400">{{ number_format($closedWithoutPaymentCount) }} cierres sin cobro</p>
+                        </div>
+                        <span class="rounded-xl bg-amber-500/10 p-3 text-amber-400">
+                            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M5.07 19h13.86a2 2 0 0 0 1.73-3L13.73 4a2 2 0 0 0-3.46 0L3.34 16a2 2 0 0 0 1.73 3Z" />
                             </svg>
                         </span>
                     </div>
@@ -81,7 +113,7 @@
                 <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
                         <h2 class="text-lg font-semibold text-white">Ventas y compras</h2>
-                        <p class="mt-1 text-sm text-zinc-400">Comparativo de los últimos seis meses</p>
+                        <p class="mt-1 text-sm text-zinc-400">Ventas netas de saldos castigados y compras</p>
                     </div>
                     <div class="flex gap-4 text-xs text-zinc-300">
                         <span class="flex items-center gap-2"><span class="size-2.5 rounded-sm bg-indigo-500"></span>Ventas</span>
@@ -111,14 +143,14 @@
             </article>
 
             <article class="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-lg">
-                <h2 class="text-lg font-semibold text-white">Métodos de pago</h2>
-                <p class="mt-1 text-sm text-zinc-400">Órdenes por método</p>
+                <h2 class="text-lg font-semibold text-white">Cobros por medio este mes</h2>
+                <p class="mt-1 text-sm text-zinc-400">Pagos recibidos, agrupados por medio</p>
 
                 @forelse ($paymentMethods as $method)
                     <div class="mt-6">
                         <div class="mb-2 flex justify-between text-sm">
                             <span class="text-zinc-300">{{ $method['name'] }}</span>
-                            <span class="text-zinc-400">{{ $method['total'] }}</span>
+                            <span class="text-zinc-400">{{ $method['count'] }} pagos · ${{ number_format($method['total'], 2) }}</span>
                         </div>
                         <div class="h-2 overflow-hidden rounded-full bg-zinc-800">
                             <div class="h-full rounded-full bg-violet-500" style="width: {{ $method['percent'] }}%"></div>
@@ -126,7 +158,7 @@
                     </div>
                 @empty
                     <p class="mt-8 rounded-xl border border-dashed border-zinc-700 p-5 text-center text-sm text-zinc-500">
-                        Aún no hay órdenes registradas.
+                        Aún no hay cobros registrados este mes.
                     </p>
                 @endforelse
             </article>

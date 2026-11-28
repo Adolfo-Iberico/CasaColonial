@@ -240,9 +240,11 @@ class OrderModificationService
                 ]);
             }
 
-            if ($order->payments()->exists()) {
+            $balanceDue = $order->balanceDue();
+
+            if ($balanceDue <= 0) {
                 throw ValidationException::withMessages([
-                    'order' => 'No se puede cerrar sin cobro una orden que ya tiene pagos registrados.',
+                    'order' => 'La orden no tiene saldo pendiente para cerrar sin cobro.',
                 ]);
             }
 
@@ -257,6 +259,7 @@ class OrderModificationService
                 'closed_without_payment_by' => $user->id,
                 'closed_without_payment_at' => now(),
                 'closure_reason' => $reason,
+                'written_off_amount' => number_format($balanceDue, 2, '.', ''),
             ]);
 
             return $order->fresh(['items', 'payments']);

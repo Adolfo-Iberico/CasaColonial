@@ -109,7 +109,6 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::delete('recipes/{product}/ingredients/{recipe}', [RecipeController::class, 'destroy'])->middleware('permission:recipes.manage')->name('recipes.ingredients.destroy');
 
     Route::get('orden', [OrdenController::class, 'index'])->middleware('permission:orders.view')->name('orden.index');
-    Route::post('orden', [OrdenController::class, 'store'])->middleware('permission:orders.create')->name('orden.store');
     Route::put('orden/{orden}', [OrdenController::class, 'update'])->middleware('permission:orders.update')->name('orden.update');
     Route::delete('orden/{orden}', [OrdenController::class, 'destroy'])->middleware('permission:orders.delete')->name('orden.destroy');
     Route::post('orden/{order}/close-without-payment', [OrdenController::class, 'closeWithoutPayment'])

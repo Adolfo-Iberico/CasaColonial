@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Buy;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\Table;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -17,19 +19,36 @@ class DashboardController extends Controller
         $sixMonthsStart = $monthStart->copy()->subMonths(5);
 
         $ordersThisMonth = Order::whereBetween('created_at', [$monthStart, $today]);
-        $noPaymentStatuses = ['cancelled', 'courtesy', 'uncollectible'];
         $salesThisMonth = (float) (clone $ordersThisMonth)
-            ->whereNotIn('status', $noPaymentStatuses)
-            ->sum('total');
+            ->where('status', '!=', 'cancelled')
+            ->sum(DB::raw('total - written_off_amount'));
+        $collectionsThisMonth = (float) OrderPayment::query()
+            ->whereBetween('paid_at', [$monthStart, $today])
+            ->sum('amount');
+
+        $closedWithoutPaymentCount = 0;
+        $writtenOffThisMonth = 0.0;
+
+        if (auth()->user()->isAdmin()) {
+            $closedWithoutPayment = Order::query()
+                ->whereIn('status', ['courtesy', 'uncollectible'])
+                ->whereBetween('closed_without_payment_at', [$monthStart, $today])
+                ->selectRaw('COUNT(*) as count, COALESCE(SUM(written_off_amount), 0) as amount')
+                ->first();
+            $closedWithoutPaymentCount = (int) $closedWithoutPayment->count;
+            $writtenOffThisMonth = (float) $closedWithoutPayment->amount;
+        }
+
         $ordersToday = (clone $ordersThisMonth)
             ->whereDate('created_at', $today->toDateString())
             ->count();
 
         $salesByMonth = Order::whereBetween('created_at', [$sixMonthsStart, $today])
-            ->whereNotIn('status', $noPaymentStatuses)
-            ->get(['created_at', 'total'])
+            ->where('status', '!=', 'cancelled')
+            ->selectRaw('created_at, total - written_off_amount as net_sales')
+            ->get()
             ->groupBy(fn (Order $order) => $order->created_at->format('Y-m'))
-            ->map(fn ($orders) => (float) $orders->sum('total'));
+            ->map(fn ($orders) => (float) $orders->sum('net_sales'));
 
         $purchasesByMonth = Buy::whereBetween('date', [
             $sixMonthsStart->toDateString(),
@@ -71,17 +90,25 @@ class DashboardController extends Controller
         }
         unset($month);
 
-        $paymentMethods = Order::query()
-            ->whereNotIn('status', $noPaymentStatuses)
-            ->selectRaw('metodo_pago, COUNT(*) as total')
-            ->groupBy('metodo_pago')
+        $paymentMethodNames = [
+            'cash' => 'Efectivo',
+            'yape' => 'Yape',
+            'plin' => 'Plin',
+            'card' => 'Tarjeta',
+            'transfer' => 'Transferencia',
+        ];
+        $paymentMethods = OrderPayment::query()
+            ->whereBetween('paid_at', [$monthStart, $today])
+            ->selectRaw('method, COUNT(*) as count, SUM(amount) as total')
+            ->groupBy('method')
             ->orderByDesc('total')
             ->get()
             ->map(fn ($method) => [
-                'name' => $method->metodo_pago ?: 'Sin especificar',
-                'total' => (int) $method->total,
+                'name' => $paymentMethodNames[$method->method] ?? ucfirst($method->method),
+                'count' => (int) $method->count,
+                'total' => (float) $method->total,
             ]);
-        $maxPaymentTotal = max(1, (int) $paymentMethods->max('total'));
+        $maxPaymentTotal = max(1, (float) $paymentMethods->max('total'));
         $paymentMethods = $paymentMethods->map(function (array $method) use ($maxPaymentTotal): array {
             $method['percent'] = (int) round($method['total'] / $maxPaymentTotal * 100);
 
@@ -112,6 +139,9 @@ class DashboardController extends Controller
 
         return view('dashboard', [
             'salesThisMonth' => $salesThisMonth,
+            'collectionsThisMonth' => $collectionsThisMonth,
+            'closedWithoutPaymentCount' => $closedWithoutPaymentCount,
+            'writtenOffThisMonth' => $writtenOffThisMonth,
             'ordersToday' => $ordersToday,
             'customerCount' => Customer::count(),
             'availableTables' => Table::where('disponible', true)->count(),

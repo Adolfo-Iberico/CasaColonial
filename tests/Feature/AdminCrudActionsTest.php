@@ -75,13 +75,17 @@ class AdminCrudActionsTest extends TestCase
             'admin.proveedor.index',
             'admin.compra.index',
             'admin.mesas.index',
-            'admin.orden.index',
         ] as $routeName) {
             $this->actingAs($user)
                 ->get(route($routeName))
                 ->assertOk()
                 ->assertSee('lg:grid-cols-2');
         }
+        $this->actingAs($user)
+            ->get(route('admin.orden.index'))
+            ->assertOk()
+            ->assertSee('Lista de Ordenes a Mesa')
+            ->assertDontSee('Registrar Nueva Orden');
 
         Livewire::test(\App\Livewire\Admin\ClienteTable::class)
             ->assertSee($customer->email)

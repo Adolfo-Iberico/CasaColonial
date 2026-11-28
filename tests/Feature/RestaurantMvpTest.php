@@ -218,7 +218,7 @@ class RestaurantMvpTest extends TestCase
         $this->actingAs($cashier)->get(route('kds.index'))->assertForbidden();
         $this->actingAs($waiter)->get(route('admin.menu.index'))->assertForbidden();
         $this->actingAs($cashier)->get(route('admin.menu.index'))->assertForbidden();
-        $this->actingAs($cashier)->post(route('admin.orden.store'), [])->assertForbidden();
+        $this->actingAs($cashier)->post('/admin/orden', [])->assertStatus(405);
     }
 
     public function test_customer_with_order_history_cannot_be_deleted(): void
