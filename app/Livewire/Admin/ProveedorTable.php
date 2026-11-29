@@ -11,6 +11,7 @@ class ProveedorTable extends Component
     {
         $suppliers = Supplier::orderBy('created_at', 'asc')
             ->paginate(10);
+
         return view('livewire.admin.proveedor-table', compact('suppliers'));
     }
 }

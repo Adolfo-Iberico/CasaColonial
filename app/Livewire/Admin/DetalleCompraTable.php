@@ -12,7 +12,7 @@ class DetalleCompraTable extends Component
 {
     public function render()
     {
-        $details = BuyDetails::orderBy('created_at','desc')
+        $details = BuyDetails::orderBy('created_at', 'desc')
             ->paginate(10);
         $buy = Buy::all();
         $ingredients = Ingredient::orderBy('name')->get();

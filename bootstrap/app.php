@@ -1,8 +1,8 @@
 <?php
 
 use App\Console\Commands\CreateAdminUser;
-use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserHasPermission;
+use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;

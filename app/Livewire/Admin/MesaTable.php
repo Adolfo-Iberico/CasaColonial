@@ -11,14 +11,14 @@ class MesaTable extends Component
     public function render()
     {
         $tableMap = Table::with(['orders' => fn ($query) => $query
-                ->whereNotIn('status', Order::CLOSED_STATUSES)
-                ->latest()])
+            ->whereNotIn('status', Order::CLOSED_STATUSES)
+            ->latest()])
             ->orderBy('nro_mesas')
             ->get();
 
         $tables = Table::with(['orders' => fn ($query) => $query
-                ->whereNotIn('status', Order::CLOSED_STATUSES)
-                ->latest()])
+            ->whereNotIn('status', Order::CLOSED_STATUSES)
+            ->latest()])
             ->orderBy('nro_mesas')
             ->paginate(10);
 

@@ -100,7 +100,9 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
 
 ## Producción, respaldos y CI
 
-La aplicación está preparada para MySQL 8.4 en producción. Crea una base de datos y un usuario exclusivos para la aplicación, limita el acceso de red de MySQL al servidor de la app y configura en `.env` los valores `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`. No copies credenciales reales a `.env.example` ni al repositorio. Usa `APP_ENV=production`, `APP_DEBUG=false`, la URL real y conserva `APP_TIMEZONE=America/Lima`.
+La aplicación está preparada para MySQL 8.4 en producción. Crea una base de datos y un usuario exclusivos para la aplicación, limita el acceso de red de MySQL al servidor de la app y configura en `.env` los valores `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`. No copies credenciales reales a `.env.example` ni al repositorio. Usa `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://tu-dominio`, `APP_TIMEZONE=America/Lima` y `SESSION_SECURE_COOKIE=true`.
+
+Termina TLS con un certificado válido y configura el servidor web o proveedor para redirigir todo HTTP a HTTPS. Si la app recibe tráfico a través de un balanceador o proxy, configura en `bootstrap/app.php` únicamente las IP o rangos de proxies confiables que indique el proveedor; no confíes en cualquier proxy salvo que la red de origen esté restringida.
 
 En el servidor, instala dependencias de producción y genera los activos antes de habilitar tráfico:
 
@@ -112,11 +114,13 @@ php artisan migrate --force
 php artisan optimize
 ```
 
-Genera `APP_KEY` una sola vez al preparar la instalación; no la cambies al desplegar versiones nuevas. Mantén `storage` y `bootstrap/cache` escribibles por el usuario del servidor web. Antes de aplicar migraciones en una instalación con datos reales, crea un respaldo manual o una instantánea del proveedor.
+Genera `APP_KEY` una sola vez al preparar la instalación; no la cambies al desplegar versiones nuevas. Mantén `storage` y `bootstrap/cache` escribibles por el usuario del servidor web. Antes de **cada despliegue** que pueda cambiar datos o esquema, crea una instantánea o respaldo manual del proveedor.
 
-Configura en el panel del proveedor respaldos administrados **diarios**, con **30 días de retención**, incluyendo la base MySQL y los archivos persistentes de la aplicación. Programa una restauración de prueba al menos mensualmente en un entorno separado; un respaldo que no se ha probado no garantiza que pueda recuperarse.
+Configura en el panel del proveedor respaldos administrados **diarios**, con **30 días de retención**, incluyendo la base MySQL y los archivos persistentes de la aplicación. Un respaldo diario puede implicar hasta 24 horas de pérdida de datos: si el proveedor lo ofrece, habilita recuperación a un punto en el tiempo (PITR/binlogs) y confirma su retención. Guarda una copia cifrada de `.env` y `APP_KEY` en un gestor de secretos o contraseñas separado, con acceso restringido; son necesarios para reconstruir la aplicación junto con la base y los archivos. Programa una restauración de prueba al menos mensualmente en un entorno separado.
 
-GitHub Actions ejecuta `php artisan test` en SQLite y MySQL 8.4 para cada push y pull request a `main` o `develop`. El job de CI también compila los activos frontend.
+La app usa actualmente sesiones, caché y cola en la base de datos. No hay jobs encolados que requieran un worker dedicado; si se agregan, configura un worker supervisado y monitorea los jobs fallidos.
+
+GitHub Actions ejecuta `php artisan test` en SQLite y MySQL 8.4 para cada push y pull request a `main` o `develop`, comprueba que cada job usa el driver esperado y compila los activos. El workflow de calidad ejecuta Pint en modo `--test`. Estas pruebas son secuenciales; no comprueban todavía el comportamiento de `lockForUpdate()` ante cobros simultáneos.
 
 ## Ejecución
 

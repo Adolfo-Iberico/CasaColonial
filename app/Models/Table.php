@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Table extends Model
 {
     use HasFactory;
-    
+
     protected $fillable = ['nro_mesas', 'capacidad', 'disponible'];
 
     protected $casts = [

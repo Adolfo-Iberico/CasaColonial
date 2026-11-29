@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Buy;
+use App\Models\CashSession;
 use App\Models\Customer;
 use App\Models\Order;
-use App\Models\CashSession;
 use App\Models\Supplier;
 use App\Models\Table;
 use App\Models\User;

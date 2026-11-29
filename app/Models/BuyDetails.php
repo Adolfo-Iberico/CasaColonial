@@ -30,7 +30,7 @@ class BuyDetails extends Model
 
     public function buy()
     {
-        return $this->belongsTo(Buy::class,'buy_id');
+        return $this->belongsTo(Buy::class, 'buy_id');
     }
 
     public function ingredient()

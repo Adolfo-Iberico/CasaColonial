@@ -16,6 +16,7 @@ class OrdenTable extends Component
             ->paginate(10);
         $table = Table::all();
         $customer = Customer::all(); // Example of fetching customers
+
         return view('livewire.admin.orden-table', compact('orders', 'table', 'customer'));
     }
 }

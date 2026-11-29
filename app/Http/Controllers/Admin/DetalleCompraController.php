@@ -29,7 +29,7 @@ class DetalleCompraController extends Controller
         return redirect()->route('admin.detalle.index')
             ->with('success', 'El detalle de la compra fue registrado correctamente.');
     }
-   
+
     public function update(Request $request, string $id, InventoryService $inventory)
     {
         $validated = $request->validate($this->rules());
@@ -45,7 +45,6 @@ class DetalleCompraController extends Controller
             ->with('success', 'El detalle de la compra fue actualizado correctamente.');
     }
 
-
     public function destroy(Request $request, string $id, InventoryService $inventory)
     {
         DB::transaction(function () use ($id, $request, $inventory): void {
@@ -57,10 +56,12 @@ class DetalleCompraController extends Controller
         return redirect()->route('admin.detalle.index')
             ->with('success', 'El detalle de la compra fue eliminado correctamente.');
     }
+
     public function exportPdf()
     {
         $buyDetails = BuyDetails::where('status', true)->get();
         $pdf = Pdf::loadView('admin.compra.pdf', compact('buyDetails'));
+
         return $pdf->download('reporte_compras.pdf');
     }
 

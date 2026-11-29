@@ -12,6 +12,7 @@ class CompraIndex extends Component
     {
         $users = User::all();
         $suppliers = Supplier::all();
+
         return view('livewire.admin.compra-index', compact('users', 'suppliers'));
     }
 }

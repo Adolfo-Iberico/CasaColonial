@@ -2,19 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exports\SuppliersExport;
 use App\Http\Controllers\Controller;
 use App\Models\Buy;
 use App\Models\BuyDetails;
 use App\Models\Supplier;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
-use Maatwebsite\Excel\Facades\Excel;
 
 class ProveedorController extends Controller
 {
@@ -55,7 +51,7 @@ class ProveedorController extends Controller
     public function update(Request $request, string $id)
     {
         $validator = Validator::make($request->all(), [
-            'ruc' => 'required|digits:11|unique:suppliers,ruc,' . $id,
+            'ruc' => 'required|digits:11|unique:suppliers,ruc,'.$id,
             'razonsocial' => 'required|string|max:255',
             'address' => 'nullable|string|max:255',
             'phone' => 'nullable|digits:9',
@@ -108,6 +104,7 @@ class ProveedorController extends Controller
     {
         $suppliers = Supplier::where('status', true)->get();
         $pdf = Pdf::loadView('admin.proveedor.pdf', compact('suppliers'));
+
         return $pdf->download('reporte_proveedor.pdf');
     }
 }

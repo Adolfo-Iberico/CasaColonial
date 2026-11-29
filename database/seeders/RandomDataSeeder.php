@@ -46,7 +46,7 @@ class RandomDataSeeder extends Seeder
 
             for ($i = 0; $i < 10; $i++) {
                 do {
-                    $ruc = $faker->numerify('##########') . $faker->randomDigit();
+                    $ruc = $faker->numerify('##########').$faker->randomDigit();
                 } while (DB::table('suppliers')->where('ruc', $ruc)->exists());
 
                 $supplierIds[] = DB::table('suppliers')->insertGetId([

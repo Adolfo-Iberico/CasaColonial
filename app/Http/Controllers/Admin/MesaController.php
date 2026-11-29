@@ -42,7 +42,7 @@ class MesaController extends Controller
     {
         $canManageTables = $request->user()->hasPermission('tables.manage');
         $validator = Validator::make($request->all(), [
-            'nro_mesas' => $canManageTables ? 'required|integer|unique:tables,nro_mesas,' . $id : 'sometimes|prohibited',
+            'nro_mesas' => $canManageTables ? 'required|integer|unique:tables,nro_mesas,'.$id : 'sometimes|prohibited',
             'capacidad' => $canManageTables ? 'required|integer|min:1' : 'sometimes|prohibited',
             'disponible' => 'required|in:0,1',
         ]);

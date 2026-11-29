@@ -23,13 +23,12 @@ return new class extends Migration
                 ->references('id')
                 ->on('tables')
                 ->onDelete('cascade');
-            $table->string('nombre_plato'); 
-            $table->decimal('total', 10, 2); 
+            $table->string('nombre_plato');
+            $table->decimal('total', 10, 2);
             $table->string('metodo_pago'); // Método de pago 💳
             $table->timestamps();
         });
     }
-    
 
     /**
      * Reverse the migrations.

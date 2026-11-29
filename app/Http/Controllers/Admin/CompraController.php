@@ -134,12 +134,13 @@ class CompraController extends Controller
         return redirect()->route('admin.compra.index')
             ->with('success', 'La compra fue eliminada con éxito');
     }
+
     // Métodos para exportar a PDF y Excel
     public function exportPdf()
     {
         $buys = Buy::where('status', true)->get();
         $pdf = Pdf::loadView('admin.compra.pdf', compact('buys'));
+
         return $pdf->download('reporte_compras.pdf');
     }
-
 }
