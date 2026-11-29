@@ -265,16 +265,16 @@
                                         <input name="amount" type="number" min="0.01" max="{{ number_format($order->balanceDue(), 2, '.', '') }}" step="0.01"
                                             value="{{ number_format($order->balanceDue(), 2, '.', '') }}" required
                                             class="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
-                                        <div x-show="['yape', 'plin', 'card'].includes(method)">
+                                        <div x-show="['yape', 'plin', 'card', 'transfer'].includes(method)">
                                             <label class="sr-only" for="payment_reference_{{ $order->id }}">Referencia de operación</label>
                                             <input id="payment_reference_{{ $order->id }}" name="reference" type="text" maxlength="100"
-                                                value="{{ old('reference') }}" :required="['yape', 'plin', 'card'].includes(method)"
+                                                value="{{ old('reference') }}" :required="['yape', 'plin', 'card', 'transfer'].includes(method)"
                                                 placeholder="N.º de operación"
                                                 class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white">
                                         </div>
                                         <button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500">Cobrar</button>
                                     </form>
-                                    <p class="mt-2 text-xs text-zinc-500">Para Yape, Plin y tarjeta registra el número de operación. Para dividir el pago, registra un abono y luego agrega el siguiente medio.</p>
+                                    <p class="mt-2 text-xs text-zinc-500">Para Yape, Plin, tarjeta y transferencia registra el número de operación. Para dividir el pago, registra un abono y luego agrega el siguiente medio.</p>
                                 @endif
                             </article>
                         @empty

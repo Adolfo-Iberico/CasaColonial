@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Table;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\QueryException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -183,7 +184,7 @@ class RestaurantMvpTest extends TestCase
             ])
             ->assertSessionHasErrors('reference');
 
-        foreach (['plin', 'card'] as $method) {
+        foreach (['plin', 'card', 'transfer'] as $method) {
             $this->actingAs($cashier)
                 ->post(route('pos.orders.payments.store', $order), [
                     'method' => $method,
@@ -196,7 +197,7 @@ class RestaurantMvpTest extends TestCase
             ->post(route('pos.orders.payments.store', $order), [
                 'method' => 'yape',
                 'amount' => '12.00',
-                'reference' => 'YP-123',
+                'reference' => ' yp - 123 ',
             ])
             ->assertRedirect(route('pos.index'));
 
@@ -206,7 +207,31 @@ class RestaurantMvpTest extends TestCase
             'method' => 'yape',
             'reference' => 'YP-123',
         ]);
+
+        $duplicateRejected = false;
+        try {
+            $order->payments()->create([
+                'cash_session_id' => CashSession::firstOrFail()->id,
+                'recorded_by' => $cashier->id,
+                'method' => 'yape',
+                'amount' => '1.00',
+                'reference' => 'YP-123',
+                'paid_at' => now(),
+            ]);
+        } catch (QueryException) {
+            $duplicateRejected = true;
+        }
+        $this->assertTrue($duplicateRejected);
+
         $this->assertDatabaseCount('order_payments', 2);
+
+        $this->actingAs($cashier)
+            ->post(route('pos.orders.payments.store', $order), [
+                'method' => 'yape',
+                'amount' => '1.00',
+                'reference' => 'yp-123',
+            ])
+            ->assertSessionHasErrors('reference');
 
         $administrator = User::factory()->create(['role' => 'administrator']);
         $this->actingAs($administrator)

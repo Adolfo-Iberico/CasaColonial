@@ -40,12 +40,12 @@ class InventoryWorkflowTest extends TestCase
 
         $detail = BuyDetails::firstOrFail();
         $this->assertEquals(1.5, (float) $ingredient->fresh()->stock_quantity);
-        $this->assertEquals(4.0, (float) $ingredient->fresh()->average_unit_cost);
+        $this->assertEquals(3.3898, (float) $ingredient->fresh()->average_unit_cost);
         $this->assertDatabaseHas('stock_movements', [
             'reference_type' => 'buy_detail',
             'reference_id' => $detail->id,
             'type' => 'purchase',
-            'unit_cost' => '4.0000',
+            'unit_cost' => '3.3898',
         ]);
 
         $this->actingAs($admin)
@@ -68,6 +68,70 @@ class InventoryWorkflowTest extends TestCase
 
         $this->assertEquals(0.0, (float) $ingredient->fresh()->stock_quantity);
         $this->assertDatabaseCount('stock_movements', 4);
+    }
+
+    public function test_purchase_sets_average_cost_when_existing_stock_has_no_cost(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $waiter = User::factory()->create(['role' => 'waiter']);
+        $ingredient = $this->createIngredient('Harina', 'kg', '10.000');
+        $buy = $this->createBuy($admin);
+        $detail = BuyDetails::create([
+            'buy_id' => $buy->id,
+            'ingredient_id' => $ingredient->id,
+            'name' => 'Harina',
+            'cantidad' => '1',
+            'unit' => 'kg',
+            'precio_unitario' => '4.00',
+            'subtotal' => '4.00',
+        ]);
+
+        app(\App\Services\InventoryService::class)->receivePurchaseDetail($detail, $admin);
+
+        $this->assertEquals(3.3898, (float) $ingredient->fresh()->average_unit_cost);
+
+        $product = $this->createProduct();
+        Recipe::create([
+            'product_id' => $product->id,
+            'ingredient_id' => $ingredient->id,
+            'quantity' => '1000',
+            'unit' => 'g',
+        ]);
+
+        $this->actingAs($waiter)
+            ->post(route('comandas.orders.store'), [
+                'service_type' => 'takeaway',
+                'items' => [$product->id => 1],
+            ])
+            ->assertRedirect(route('comandas.index'));
+
+        $this->assertDatabaseHas('stock_movements', [
+            'ingredient_id' => $ingredient->id,
+            'type' => 'sale',
+            'unit_cost' => '3.3898',
+        ]);
+    }
+
+    public function test_igv_migration_revalues_existing_inventory_costs(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $ingredient = $this->createIngredient('Harina');
+        $ingredient->average_unit_cost = '118.0000';
+        $ingredient->save();
+        $movement = StockMovement::create([
+            'ingredient_id' => $ingredient->id,
+            'recorded_by' => $admin->id,
+            'type' => 'purchase',
+            'quantity' => '1.000',
+            'unit' => 'kg',
+            'unit_cost' => '118.0000',
+        ]);
+        $migration = require database_path('migrations/2026_11_28_000011_exclude_recoverable_igv_from_inventory_costs.php');
+
+        $migration->up();
+
+        $this->assertEquals(100.0, (float) $ingredient->fresh()->average_unit_cost);
+        $this->assertEquals(100.0, (float) $movement->fresh()->unit_cost);
     }
 
     public function test_sales_consume_recipe_units_allow_negative_stock_and_show_a_warning(): void
@@ -609,7 +673,7 @@ class InventoryWorkflowTest extends TestCase
                 ->assertRedirect(route('admin.detalle.index'));
         }
 
-        $this->assertEquals(15.0, (float) $ingredient->fresh()->average_unit_cost);
+        $this->assertEquals(12.7119, (float) $ingredient->fresh()->average_unit_cost);
 
         $this->actingAs($admin)
             ->post(route('admin.inventory.ingredients.waste.store', $ingredient), [
@@ -645,14 +709,14 @@ class InventoryWorkflowTest extends TestCase
         $this->assertDatabaseHas('stock_movements', [
             'order_item_id' => $item->id,
             'type' => 'sale',
-            'unit_cost' => '15.0000',
+            'unit_cost' => '12.7119',
             'reclassified_as' => 'waste',
         ]);
         $this->assertDatabaseHas('stock_movements', [
             'ingredient_id' => $ingredient->id,
             'type' => 'adjustment',
             'quantity' => '-0.100',
-            'unit_cost' => '15.0000',
+            'unit_cost' => '12.7119',
             'notes' => 'Faltante en conteo',
         ]);
 
@@ -669,10 +733,10 @@ class InventoryWorkflowTest extends TestCase
             ->assertSee('Preparación descartada')
             ->assertSee('0.300 kg')
             ->assertSee('2')
-            ->assertSee('S/ 4.50')
+            ->assertSee('S/ 3.81')
             ->assertSee('Ajustes negativos por usuario')
             ->assertSee('Faltante en conteo')
-            ->assertSee('S/ 1.50');
+            ->assertSee('S/ 1.27');
     }
 
     public function test_delivered_orders_cannot_be_cancelled_by_item_or_order(): void

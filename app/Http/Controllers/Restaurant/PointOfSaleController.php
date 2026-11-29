@@ -16,6 +16,7 @@ use App\Services\OrderCreationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -133,10 +134,25 @@ class PointOfSaleController extends Controller
 
     public function storePayment(Request $request, Order $order): RedirectResponse
     {
+        $reference = $request->input('reference');
+        if (is_string($reference)) {
+            $request->merge(['reference' => $this->normalizePaymentReference($reference)]);
+        }
+
         $validated = $request->validate([
             'method' => ['required', 'in:cash,yape,plin,card,transfer'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-            'reference' => ['required_if:method,yape,plin,card', 'nullable', 'string', 'max:100'],
+            'reference' => [
+                'required_if:method,yape,plin,card,transfer',
+                'nullable',
+                'string',
+                'max:100',
+                Rule::unique('order_payments', 'reference')
+                    ->where(fn ($query) => $query->where('method', $request->input('method'))),
+            ],
+        ], [
+            'reference.required_if' => 'Ingresa la referencia de la operación para este medio de pago.',
+            'reference.unique' => 'Esta referencia ya fue registrada para este medio de pago.',
         ]);
         $user = $request->user();
 
@@ -215,5 +231,12 @@ class PointOfSaleController extends Controller
             'card' => 'Tarjeta',
             'transfer' => 'Transferencia',
         ][$method] ?? 'Otro';
+    }
+
+    private function normalizePaymentReference(string $reference): ?string
+    {
+        $normalized = strtoupper(preg_replace('/\s+/', '', $reference) ?? '');
+
+        return $normalized === '' ? null : $normalized;
     }
 }

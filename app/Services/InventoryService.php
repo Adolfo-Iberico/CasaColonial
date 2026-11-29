@@ -12,6 +12,8 @@ use App\Models\User;
 
 class InventoryService
 {
+    private const RECOVERABLE_IGV_RATE = 0.18;
+
     public function __construct(private InventoryUnitConverter $units) {}
 
     public function receivePurchaseDetail(BuyDetails $detail, User $user): void
@@ -22,9 +24,7 @@ class InventoryService
 
         $ingredient = Ingredient::query()->whereKey($detail->ingredient_id)->lockForUpdate()->firstOrFail();
         $quantity = $this->units->toBase($detail->cantidad, $detail->unit, $ingredient->base_unit);
-        $unitCost = $quantity > 0
-            ? (float) $detail->subtotal / $quantity
-            : null;
+        $unitCost = $this->purchaseUnitCost($detail, $quantity);
 
         $this->move(
             $ingredient,
@@ -55,7 +55,7 @@ class InventoryService
             ->first();
         $unitCost = $purchaseMovement?->unit_cost !== null
             ? (float) $purchaseMovement->unit_cost
-            : ($quantity > 0 ? (float) $detail->subtotal / $quantity : null);
+            : $this->purchaseUnitCost($detail, $quantity);
 
         $this->move(
             $ingredient,
@@ -256,11 +256,11 @@ class InventoryService
             : null;
 
         if ($type === 'purchase' && $unitCost !== null) {
-            if ($currentQuantity > 0 && $averageUnitCost !== null) {
+            if ($averageUnitCost === null || $currentQuantity <= 0) {
+                $averageUnitCost = $unitCost;
+            } elseif ($currentQuantity > 0) {
                 $averageUnitCost = (($currentQuantity * $averageUnitCost) + ($quantity * $unitCost))
                     / ($currentQuantity + $quantity);
-            } elseif ($currentQuantity <= 0) {
-                $averageUnitCost = $unitCost;
             }
         } elseif ($type === 'purchase_reversal' && $unitCost !== null) {
             if ($currentQuantity > 0 && $averageUnitCost !== null && $nextQuantity > 0) {
@@ -294,6 +294,13 @@ class InventoryService
             'order_item_id' => $orderItemId,
             'notes' => $notes,
         ]);
+    }
+
+    private function purchaseUnitCost(BuyDetails $detail, float $quantity): ?float
+    {
+        return $quantity > 0
+            ? round((float) $detail->subtotal / (1 + self::RECOVERABLE_IGV_RATE) / $quantity, 4)
+            : null;
     }
 
     private function hasOrderItemMovement(OrderItem $item, int $ingredientId, string|array $types): bool
