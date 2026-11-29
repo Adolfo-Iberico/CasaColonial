@@ -20,7 +20,7 @@ class RecipeController extends Controller
     {
         $products = Product::query()->with('recipes.ingredient')->orderBy('category')->orderBy('name')->get();
 
-        return view('Admin.recipes.index', [
+        return view('admin.recipes.index', [
             'products' => $products,
             'productsWithoutRecipe' => $products
                 ->where('active', true)
@@ -70,7 +70,7 @@ class RecipeController extends Controller
             ];
         });
 
-        return view('Admin.recipes.cost-report', ['rows' => $rows]);
+        return view('admin.recipes.cost-report', ['rows' => $rows]);
     }
 
     public function store(Request $request, Product $product, InventoryUnitConverter $units): RedirectResponse

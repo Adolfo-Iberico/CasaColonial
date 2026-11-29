@@ -120,7 +120,7 @@ class InventoryController extends Controller
             ->paginate(25, ['*'], 'adjustment_page')
             ->withQueryString();
 
-        return view('Admin.inventory.waste-report', [
+        return view('admin.inventory.waste-report', [
             'from' => $from,
             'to' => $to,
             'movements' => $movements,

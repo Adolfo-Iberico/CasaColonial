@@ -98,7 +98,7 @@ class ClienteController extends Controller
     public function exportPdf()
 {
     $customers = Customer::where('status', true)->get();
-    $pdf = Pdf::loadView('Admin.cliente.pdf', compact('customers'));
+    $pdf = Pdf::loadView('admin.customers.pdf', compact('customers'));
     return $pdf->download('reporte_clientes.pdf');
 }
 }
