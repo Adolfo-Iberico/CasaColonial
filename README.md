@@ -35,7 +35,7 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
 - PHP 8.2+ y Laravel 12
 - Livewire 3, Livewire Volt y Flux UI
 - Tailwind CSS 4 y Vite
-- SQLite por defecto (o cualquier base de datos compatible con Laravel)
+- SQLite para desarrollo local y MySQL 8.4 para producción
 - DomPDF para generar PDF
 
 ## Requisitos
@@ -80,7 +80,7 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
 
    La configuración de ejemplo usa `America/Lima`, idioma español y `APP_DEBUG=false`. En producción, conserva `APP_DEBUG=false` y configura `APP_ENV=production`.
 
-4. Prepara la base de datos SQLite:
+4. Prepara la base de datos SQLite para desarrollo local:
 
    - Windows (PowerShell):
 
@@ -97,6 +97,26 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
    ```bash
    php artisan migrate
    ```
+
+## Producción, respaldos y CI
+
+La aplicación está preparada para MySQL 8.4 en producción. Crea una base de datos y un usuario exclusivos para la aplicación, limita el acceso de red de MySQL al servidor de la app y configura en `.env` los valores `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`. No copies credenciales reales a `.env.example` ni al repositorio. Usa `APP_ENV=production`, `APP_DEBUG=false`, la URL real y conserva `APP_TIMEZONE=America/Lima`.
+
+En el servidor, instala dependencias de producción y genera los activos antes de habilitar tráfico:
+
+```bash
+composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+npm ci
+npm run build
+php artisan migrate --force
+php artisan optimize
+```
+
+Genera `APP_KEY` una sola vez al preparar la instalación; no la cambies al desplegar versiones nuevas. Mantén `storage` y `bootstrap/cache` escribibles por el usuario del servidor web. Antes de aplicar migraciones en una instalación con datos reales, crea un respaldo manual o una instantánea del proveedor.
+
+Configura en el panel del proveedor respaldos administrados **diarios**, con **30 días de retención**, incluyendo la base MySQL y los archivos persistentes de la aplicación. Programa una restauración de prueba al menos mensualmente en un entorno separado; un respaldo que no se ha probado no garantiza que pueda recuperarse.
+
+GitHub Actions ejecuta `php artisan test` en SQLite y MySQL 8.4 para cada push y pull request a `main` o `develop`. El job de CI también compila los activos frontend.
 
 ## Ejecución
 
