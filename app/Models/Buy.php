@@ -13,7 +13,15 @@ class Buy extends Model
         'supplier_id',
         'total',
         'date',
+        'igv_recuperable',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'igv_recuperable' => 'boolean',
+        ];
+    }
 
     public function user()
     {

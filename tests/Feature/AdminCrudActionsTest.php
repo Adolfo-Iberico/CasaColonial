@@ -131,6 +131,7 @@ class AdminCrudActionsTest extends TestCase
                 'supplier_id' => $supplier->id,
                 'total' => 35,
                 'date' => '2025-02-01',
+                'igv_recuperable' => '0',
             ])
             ->assertRedirect(route('admin.compra.index'));
 

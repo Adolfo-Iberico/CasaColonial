@@ -55,6 +55,7 @@
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Proveedor</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Total</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">Fecha</th>
+                        <th class="px-4 py-3 text-left text-sm font-medium text-zinc-300 uppercase">IGV recuperable</th>
                         <th class="px-4 py-3 text-right text-sm font-medium text-zinc-300 uppercase">Acciones</th>
                     </tr>
                 </thead>
@@ -66,10 +67,11 @@
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $buy->supplier->razonsocial }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">${{ number_format($buy->total, 2) }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ \Carbon\Carbon::parse($buy->date)->format('d/m/Y') }}</td>
+                            <td class="px-4 py-4 text-sm text-zinc-300">{{ $buy->igv_recuperable ? 'Sí' : 'No' }}</td>
                             <td class="px-4 py-4 text-sm text-right">
                                 <!-- Botón Editar -->
                                 <button
-                                    @click="openModal({{ $buy->id }}, {{ $buy->user_id }}, {{ $buy->supplier_id }}, {{ $buy->total }}, '{{ $buy->date }}')"
+                                    @click="openModal({{ $buy->id }}, {{ $buy->user_id }}, {{ $buy->supplier_id }}, {{ $buy->total }}, '{{ $buy->date }}', @js($buy->igv_recuperable))"
                                     class="text-blue-500 hover:text-blue-400 mr-3">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20"
                                         fill="currentColor">
@@ -163,6 +165,18 @@
                                     class="w-full px-4 py-3 bg-zinc-800 bbuy bbuy-zinc-700 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:bbuy-blue-500"
                                     required>
                             </div>
+
+                            <div class="mb-6 rounded-lg border border-zinc-800 p-4">
+                                <input type="hidden" name="igv_recuperable" value="0">
+                                <label class="flex items-start gap-3 text-sm text-zinc-200">
+                                    <input type="checkbox" name="igv_recuperable" value="1" x-model="currentIgvRecoverable"
+                                        class="mt-1 rounded border-zinc-600 bg-zinc-800 text-indigo-500">
+                                    <span>
+                                        IGV recuperable
+                                        <span class="mt-1 block text-xs text-zinc-500">Solo para factura válida con derecho a crédito fiscal. No se puede cambiar si hubo consumos o mermas posteriores.</span>
+                                    </span>
+                                </label>
+                            </div>
                         </div>
 
                         <div class="px-8 py-4 bg-zinc-800 flex justify-end space-x-4">
@@ -215,13 +229,15 @@
             currentSupplierId: '',
             currentTotal: '',
             currentDate: '',
+            currentIgvRecoverable: false,
 
-            openModal(id, userId, supplierId, total, date) {
+            openModal(id, userId, supplierId, total, date, igvRecoverable) {
                 this.currentId = id;
                 this.currentUserId = userId;
                 this.currentSupplierId = supplierId;
                 this.currentTotal = total;
                 this.currentDate = date;
+                this.currentIgvRecoverable = igvRecoverable;
                 this.isOpen = true;
                 document.body.classList.add('overflow-hidden');
             },

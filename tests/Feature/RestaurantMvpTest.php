@@ -205,7 +205,7 @@ class RestaurantMvpTest extends TestCase
         $this->assertDatabaseHas('order_payments', [
             'order_id' => $order->id,
             'method' => 'yape',
-            'reference' => 'YP-123',
+            'reference' => 'YP123',
         ]);
 
         $duplicateRejected = false;
@@ -215,7 +215,8 @@ class RestaurantMvpTest extends TestCase
                 'recorded_by' => $cashier->id,
                 'method' => 'yape',
                 'amount' => '1.00',
-                'reference' => 'YP-123',
+                'reference' => 'YP123',
+                'unique_reference' => 'yape:YP123',
                 'paid_at' => now(),
             ]);
         } catch (QueryException) {
@@ -255,7 +256,42 @@ class RestaurantMvpTest extends TestCase
             ->assertSee('Resumen de cobros por medio')
             ->assertSee('Efectivo: S/ 8.00')
             ->assertSee('Yape: S/ 12.00')
-            ->assertSee('YP-123');
+            ->assertSee('YP123');
+    }
+
+    public function test_card_voucher_references_can_repeat(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier_bar']);
+        $product = $this->createProduct('Torta', 'kitchen', '20.00');
+
+        $this->actingAs($cashier)
+            ->post(route('pos.cash.open'), ['opening_amount' => '0.00'])
+            ->assertRedirect(route('pos.index'));
+
+        for ($index = 0; $index < 2; $index++) {
+            $this->actingAs($cashier)
+                ->post(route('pos.orders.store'), [
+                    'service_type' => 'takeaway',
+                    'items' => [$product->id => 1],
+                ])
+                ->assertRedirect(route('pos.index'));
+
+            $order = Order::query()->latest('id')->firstOrFail();
+            $this->actingAs($cashier)
+                ->post(route('pos.orders.payments.store', $order), [
+                    'method' => 'card',
+                    'amount' => '1.00',
+                    'reference' => 'term-123',
+                ])
+                ->assertRedirect(route('pos.index'));
+        }
+
+        $this->assertDatabaseCount('order_payments', 2);
+        $this->assertDatabaseHas('order_payments', [
+            'method' => 'card',
+            'reference' => 'TERM123',
+            'unique_reference' => null,
+        ]);
     }
 
     public function test_only_assigned_staff_can_open_pos_kds_and_menu(): void

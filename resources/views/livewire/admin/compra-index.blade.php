@@ -100,6 +100,22 @@
                 @enderror
             </div>
 
+            <div class="rounded-lg border border-zinc-800 p-4">
+                <input type="hidden" name="igv_recuperable" value="0">
+                <label for="igv_recuperable" class="flex items-start gap-3 text-sm text-zinc-200">
+                    <input id="igv_recuperable" name="igv_recuperable" type="checkbox" value="1"
+                        @checked(old('igv_recuperable'))
+                        class="mt-1 rounded border-zinc-600 bg-zinc-800 text-indigo-500">
+                    <span>
+                        IGV recuperable
+                        <span class="mt-1 block text-xs text-zinc-500">Marca solo si es una factura válida y el régimen tributario permite usar el crédito fiscal. Si no, el costo incluye el IGV.</span>
+                    </span>
+                </label>
+                @error('igv_recuperable')
+                    <p class="mt-1 text-sm text-red-500 font-medium">{{ $message }}</p>
+                @enderror
+            </div>
+
             <div class="relative my-8">
                 <div class="absolute inset-0 flex items-center">
                     <div class="w-full border-t border-zinc-800"></div>

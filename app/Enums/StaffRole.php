@@ -67,6 +67,7 @@ enum StaffRole: string
                 'purchases.manage',
                 'recipes.view',
                 'recipes.manage',
+                'recipes.costs.view',
             ],
             self::Waiter => [
                 'dashboard.view',

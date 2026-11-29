@@ -18,11 +18,59 @@ class RecipeController extends Controller
 {
     public function index(): View
     {
-        return view('admin.recipes.index', [
-            'products' => Product::query()->with('recipes.ingredient')->orderBy('category')->orderBy('name')->get(),
+        $products = Product::query()->with('recipes.ingredient')->orderBy('category')->orderBy('name')->get();
+
+        return view('Admin.recipes.index', [
+            'products' => $products,
+            'productsWithoutRecipe' => $products
+                ->where('active', true)
+                ->filter(fn (Product $product): bool => $product->recipes->isEmpty())
+                ->values(),
             'ingredients' => Ingredient::query()->orderBy('name')->get(),
             'units' => InventoryUnitConverter::options(),
         ]);
+    }
+
+    public function costReport(InventoryUnitConverter $units): View
+    {
+        $products = Product::query()
+            ->where('active', true)
+            ->whereHas('recipes')
+            ->with('recipes.ingredient')
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get();
+
+        $rows = $products->map(function (Product $product) use ($units): array {
+            $cost = 0.0;
+            $unknownIngredients = [];
+
+            foreach ($product->recipes as $recipe) {
+                $ingredient = $recipe->ingredient;
+                if ($ingredient->average_unit_cost === null) {
+                    $unknownIngredients[] = $ingredient->name;
+
+                    continue;
+                }
+
+                $baseQuantity = $units->toBase($recipe->quantity, $recipe->unit, $ingredient->base_unit);
+                $cost += $baseQuantity * (float) $ingredient->average_unit_cost;
+            }
+
+            $costKnown = $unknownIngredients === [];
+            $price = (float) $product->price;
+            $margin = $costKnown ? $price - $cost : null;
+
+            return [
+                'product' => $product,
+                'recipe_cost' => $costKnown ? round($cost, 2) : null,
+                'gross_margin' => $margin === null ? null : round($margin, 2),
+                'margin_percent' => $margin !== null && $price > 0 ? round($margin / $price * 100, 2) : null,
+                'unknown_ingredients' => array_values(array_unique($unknownIngredients)),
+            ];
+        });
+
+        return view('Admin.recipes.cost-report', ['rows' => $rows]);
     }
 
     public function store(Request $request, Product $product, InventoryUnitConverter $units): RedirectResponse

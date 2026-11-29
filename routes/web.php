@@ -107,6 +107,8 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::post('inventory/ingredients/{ingredient}/waste', [InventoryController::class, 'waste'])->middleware('permission:inventory.waste')->name('inventory.ingredients.waste.store');
 
     Route::get('recipes', [RecipeController::class, 'index'])->middleware('permission:recipes.view')->name('recipes.index');
+    Route::get('recipes/cost-report', [RecipeController::class, 'costReport'])
+        ->middleware('permission:recipes.costs.view')->name('recipes.cost-report');
     Route::post('recipes/{product}/ingredients', [RecipeController::class, 'store'])->middleware('permission:recipes.manage')->name('recipes.ingredients.store');
     Route::delete('recipes/{product}/ingredients/{recipe}', [RecipeController::class, 'destroy'])->middleware('permission:recipes.manage')->name('recipes.ingredients.destroy');
 

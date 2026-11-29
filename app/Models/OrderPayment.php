@@ -12,6 +12,7 @@ class OrderPayment extends Model
         'method',
         'amount',
         'reference',
+        'unique_reference',
         'paid_at',
     ];
 

@@ -7,11 +7,18 @@
                     <h1 class="mt-2 text-3xl font-bold text-white">Recetas y escandallos</h1>
                     <p class="mt-1 text-sm text-zinc-400">Define cuánto insumo consume cada producto vendido.</p>
                 </div>
-                @if (auth()->user()->hasPermission('inventory.view'))
-                    <a href="{{ route('admin.inventory.index') }}" class="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800">
-                        Ver inventario
-                    </a>
-                @endif
+                <div class="flex flex-wrap gap-2">
+                    @if (auth()->user()->hasPermission('recipes.costs.view'))
+                        <a href="{{ route('admin.recipes.cost-report') }}" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500">
+                            Ver costo y margen
+                        </a>
+                    @endif
+                    @if (auth()->user()->hasPermission('inventory.view'))
+                        <a href="{{ route('admin.inventory.index') }}" class="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800">
+                            Ver inventario
+                        </a>
+                    @endif
+                </div>
             </header>
 
             @if (session('success'))
@@ -19,6 +26,18 @@
             @endif
             @if ($errors->any())
                 <div role="alert" class="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ $errors->first() }}</div>
+            @endif
+
+            @if ($productsWithoutRecipe->isNotEmpty())
+                <section id="products-without-recipe" class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5">
+                    <h2 class="font-semibold text-amber-200">Productos activos sin receta</h2>
+                    <p class="mt-1 text-sm text-zinc-400">Las ventas de estos productos no descuentan insumos del inventario.</p>
+                    <ul class="mt-3 flex flex-wrap gap-2">
+                        @foreach ($productsWithoutRecipe as $product)
+                            <li class="rounded-full border border-amber-500/20 bg-zinc-950/50 px-3 py-1 text-sm text-zinc-200">{{ $product->name }}</li>
+                        @endforeach
+                    </ul>
+                </section>
             @endif
 
             <div class="grid gap-4 xl:grid-cols-2">

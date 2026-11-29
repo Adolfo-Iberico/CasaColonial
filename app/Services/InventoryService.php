@@ -298,9 +298,17 @@ class InventoryService
 
     private function purchaseUnitCost(BuyDetails $detail, float $quantity): ?float
     {
-        return $quantity > 0
-            ? round((float) $detail->subtotal / (1 + self::RECOVERABLE_IGV_RATE) / $quantity, 4)
-            : null;
+        if ($quantity <= 0) {
+            return null;
+        }
+
+        $grossUnitCost = (float) $detail->subtotal / $quantity;
+        $igvRecoverable = (bool) $detail->buy()->value('igv_recuperable');
+        $unitCost = $igvRecoverable
+            ? $grossUnitCost / (1 + self::RECOVERABLE_IGV_RATE)
+            : $grossUnitCost;
+
+        return round($unitCost, 4);
     }
 
     private function hasOrderItemMovement(OrderItem $item, int $ingredientId, string|array $types): bool

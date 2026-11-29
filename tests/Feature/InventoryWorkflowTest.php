@@ -40,12 +40,12 @@ class InventoryWorkflowTest extends TestCase
 
         $detail = BuyDetails::firstOrFail();
         $this->assertEquals(1.5, (float) $ingredient->fresh()->stock_quantity);
-        $this->assertEquals(3.3898, (float) $ingredient->fresh()->average_unit_cost);
+        $this->assertEquals(4.0, (float) $ingredient->fresh()->average_unit_cost);
         $this->assertDatabaseHas('stock_movements', [
             'reference_type' => 'buy_detail',
             'reference_id' => $detail->id,
             'type' => 'purchase',
-            'unit_cost' => '3.3898',
+            'unit_cost' => '4.0000',
         ]);
 
         $this->actingAs($admin)
@@ -75,7 +75,7 @@ class InventoryWorkflowTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true]);
         $waiter = User::factory()->create(['role' => 'waiter']);
         $ingredient = $this->createIngredient('Harina', 'kg', '10.000');
-        $buy = $this->createBuy($admin);
+        $buy = $this->createBuy($admin, true);
         $detail = BuyDetails::create([
             'buy_id' => $buy->id,
             'ingredient_id' => $ingredient->id,
@@ -112,26 +112,75 @@ class InventoryWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_igv_migration_revalues_existing_inventory_costs(): void
+    public function test_changing_purchase_igv_recoverability_revalues_stock(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $ingredient = $this->createIngredient('Harina');
-        $ingredient->average_unit_cost = '118.0000';
-        $ingredient->save();
-        $movement = StockMovement::create([
+        $buy = $this->createBuy($admin);
+        $ingredient = $this->createIngredient('Harina', 'kg');
+        $detail = BuyDetails::create([
+            'buy_id' => $buy->id,
             'ingredient_id' => $ingredient->id,
-            'recorded_by' => $admin->id,
-            'type' => 'purchase',
-            'quantity' => '1.000',
+            'name' => 'Harina',
+            'cantidad' => '1',
             'unit' => 'kg',
-            'unit_cost' => '118.0000',
+            'precio_unitario' => '118.00',
+            'subtotal' => '118.00',
         ]);
-        $migration = require database_path('migrations/2026_11_28_000011_exclude_recoverable_igv_from_inventory_costs.php');
 
-        $migration->up();
+        app(\App\Services\InventoryService::class)->receivePurchaseDetail($detail, $admin);
+        $this->assertEquals(118.0, (float) $ingredient->fresh()->average_unit_cost);
 
+        $this->actingAs($admin)
+            ->put(route('admin.compra.update', $buy), [
+                'user_id' => $admin->id,
+                'supplier_id' => $buy->supplier_id,
+                'total' => '118.00',
+                'date' => $buy->date,
+                'igv_recuperable' => '1',
+            ])
+            ->assertRedirect(route('admin.compra.index'));
+
+        $this->assertEquals(1.0, (float) $ingredient->fresh()->stock_quantity);
         $this->assertEquals(100.0, (float) $ingredient->fresh()->average_unit_cost);
-        $this->assertEquals(100.0, (float) $movement->fresh()->unit_cost);
+        $this->assertDatabaseHas('stock_movements', [
+            'type' => 'purchase',
+            'reference_type' => 'buy_detail',
+            'reference_id' => $detail->id,
+            'unit_cost' => '100.0000',
+        ]);
+    }
+
+    public function test_purchase_recoverability_cannot_change_after_a_later_outflow(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $buy = $this->createBuy($admin);
+        $ingredient = $this->createIngredient('Harina', 'kg');
+        $detail = BuyDetails::create([
+            'buy_id' => $buy->id,
+            'ingredient_id' => $ingredient->id,
+            'name' => 'Harina',
+            'cantidad' => '1',
+            'unit' => 'kg',
+            'precio_unitario' => '118.00',
+            'subtotal' => '118.00',
+        ]);
+        $inventory = app(\App\Services\InventoryService::class);
+        $inventory->receivePurchaseDetail($detail, $admin);
+        $inventory->recordWaste($ingredient, '0.5', 'kg', $admin, 'Merma posterior');
+
+        $this->actingAs($admin)
+            ->put(route('admin.compra.update', $buy), [
+                'user_id' => $admin->id,
+                'supplier_id' => $buy->supplier_id,
+                'total' => '118.00',
+                'date' => $buy->date,
+                'igv_recuperable' => '1',
+            ])
+            ->assertSessionHasErrors('igv_recuperable');
+
+        $this->assertFalse($buy->fresh()->igv_recuperable);
+        $this->assertEquals(0.5, (float) $ingredient->fresh()->stock_quantity);
+        $this->assertEquals(118.0, (float) $ingredient->fresh()->average_unit_cost);
     }
 
     public function test_sales_consume_recipe_units_allow_negative_stock_and_show_a_warning(): void
@@ -673,7 +722,7 @@ class InventoryWorkflowTest extends TestCase
                 ->assertRedirect(route('admin.detalle.index'));
         }
 
-        $this->assertEquals(12.7119, (float) $ingredient->fresh()->average_unit_cost);
+        $this->assertEquals(15.0, (float) $ingredient->fresh()->average_unit_cost);
 
         $this->actingAs($admin)
             ->post(route('admin.inventory.ingredients.waste.store', $ingredient), [
@@ -709,14 +758,14 @@ class InventoryWorkflowTest extends TestCase
         $this->assertDatabaseHas('stock_movements', [
             'order_item_id' => $item->id,
             'type' => 'sale',
-            'unit_cost' => '12.7119',
+            'unit_cost' => '15.0000',
             'reclassified_as' => 'waste',
         ]);
         $this->assertDatabaseHas('stock_movements', [
             'ingredient_id' => $ingredient->id,
             'type' => 'adjustment',
             'quantity' => '-0.100',
-            'unit_cost' => '12.7119',
+            'unit_cost' => '15.0000',
             'notes' => 'Faltante en conteo',
         ]);
 
@@ -733,10 +782,10 @@ class InventoryWorkflowTest extends TestCase
             ->assertSee('Preparación descartada')
             ->assertSee('0.300 kg')
             ->assertSee('2')
-            ->assertSee('S/ 3.81')
+            ->assertSee('S/ 4.50')
             ->assertSee('Ajustes negativos por usuario')
             ->assertSee('Faltante en conteo')
-            ->assertSee('S/ 1.27');
+            ->assertSee('S/ 1.50');
     }
 
     public function test_delivered_orders_cannot_be_cancelled_by_item_or_order(): void
@@ -876,7 +925,7 @@ class InventoryWorkflowTest extends TestCase
         ]);
     }
 
-    private function createBuy(User $user): Buy
+    private function createBuy(User $user, bool $igvRecoverable = false): Buy
     {
         $supplier = Supplier::create([
             'ruc' => '12345678901',
@@ -888,6 +937,7 @@ class InventoryWorkflowTest extends TestCase
             'supplier_id' => $supplier->id,
             'total' => '100.00',
             'date' => '2025-01-01',
+            'igv_recuperable' => $igvRecoverable,
         ]);
     }
 
