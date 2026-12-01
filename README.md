@@ -100,9 +100,9 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
 
 ## Producción, respaldos y CI
 
-La aplicación está preparada para MySQL 8.4 en producción. Crea una base de datos y un usuario exclusivos para la aplicación, limita el acceso de red de MySQL al servidor de la app y configura en `.env` los valores `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`. No copies credenciales reales a `.env.example` ni al repositorio. Usa `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://tu-dominio`, `APP_TIMEZONE=America/Lima` y `SESSION_SECURE_COOKIE=true`.
+La aplicación está preparada para MySQL 8.4 en producción. Crea una base de datos y un usuario exclusivos para la aplicación, limita el acceso de red de MySQL al servidor de la app y configura en `.env` los valores `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`. CI verifica PHP 8.2 y 8.4; usa una de esas versiones en producción. No copies credenciales reales a `.env.example` ni al repositorio. Usa `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://tu-dominio`, `APP_TIMEZONE=America/Lima` y `SESSION_SECURE_COOKIE=true`.
 
-Termina TLS con un certificado válido y configura el servidor web o proveedor para redirigir todo HTTP a HTTPS. Si la app recibe tráfico a través de un balanceador o proxy, configura en `bootstrap/app.php` únicamente las IP o rangos de proxies confiables que indique el proveedor; no confíes en cualquier proxy salvo que la red de origen esté restringida.
+Termina TLS con un certificado válido y configura el servidor web o proveedor para redirigir todo HTTP a HTTPS. Si la app recibe tráfico a través de un balanceador o proxy, configura `TRUSTED_PROXIES` en `.env` con las IP o rangos CIDR exactos que indique el proveedor, separados por comas. Déjalo vacío si no hay proxy y no uses `*` salvo que el proveedor documente y restrinja la red de origen.
 
 En el servidor, instala dependencias de producción y genera los activos antes de habilitar tráfico:
 
@@ -120,7 +120,7 @@ Configura en el panel del proveedor respaldos administrados **diarios**, con **3
 
 La app usa actualmente sesiones, caché y cola en la base de datos. No hay jobs encolados que requieran un worker dedicado; si se agregan, configura un worker supervisado y monitorea los jobs fallidos.
 
-GitHub Actions ejecuta `php artisan test` en SQLite y MySQL 8.4 para cada push y pull request a `main` o `develop`, comprueba que cada job usa el driver esperado y compila los activos. El workflow de calidad ejecuta Pint en modo `--test`. Estas pruebas son secuenciales; no comprueban todavía el comportamiento de `lockForUpdate()` ante cobros simultáneos.
+GitHub Actions ejecuta `php artisan test` con PHP 8.2 y 8.4, tanto en SQLite como en MySQL 8.4, para cada push y pull request a `main` o `develop`; comprueba que cada job usa el driver esperado y compila los activos. El workflow de calidad ejecuta Pint en modo `--test`. Una prueba de integración exclusiva de MySQL envía dos cobros simultáneos a la misma orden y comprueba que el bloqueo con `lockForUpdate()` evita sobrecobrarla; SQLite omite ese caso porque no implementa bloqueos de fila equivalentes.
 
 ## Ejecución
 

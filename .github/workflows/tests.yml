@@ -19,9 +19,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - database: sqlite
+          - php-version: '8.2'
+            database: sqlite
             db_database: ':memory:'
-          - database: mysql
+          - php-version: '8.2'
+            database: mysql
+            db_database: casa_colonial_test
+          - php-version: '8.4'
+            database: sqlite
+            db_database: ':memory:'
+          - php-version: '8.4'
+            database: mysql
             db_database: casa_colonial_test
     services:
       mysql:
@@ -54,7 +62,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: ${{ matrix.php-version }}
           extensions: mbstring, pdo_mysql, pdo_sqlite
           tools: composer:v2
           coverage: xdebug
