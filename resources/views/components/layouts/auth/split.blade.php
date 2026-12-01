@@ -4,6 +4,10 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-white antialiased dark:bg-linear-to-b dark:from-neutral-950 dark:to-neutral-900">
+        <a href="#main-content" class="sr-only fixed start-4 top-4 z-50 rounded-lg bg-white px-4 py-3 font-medium text-zinc-950 shadow-lg focus:not-sr-only">
+            {{ __('Saltar al contenido principal') }}
+        </a>
+
         <div class="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0">
             <div class="bg-muted relative hidden h-full flex-col p-10 text-white lg:flex dark:border-e dark:border-neutral-800">
                 <div class="absolute inset-0 bg-neutral-900"></div>
@@ -11,7 +15,7 @@
                     <span class="flex h-10 w-10 items-center justify-center rounded-md">
                         <x-app-logo-icon class="me-2 h-7 fill-current text-white" />
                     </span>
-                    {{ config('app.name', 'Laravel') }}
+                    Casa Colonial | Urubamba
                 </a>
 
                 @php
@@ -32,9 +36,9 @@
                             <x-app-logo-icon class="size-9 fill-current text-black dark:text-white" />
                         </span>
 
-                        <span class="sr-only">{{ config('app.name', 'Laravel') }}</span>
+                        <span class="sr-only">Casa Colonial | Urubamba</span>
                     </a>
-                    {{ $slot }}
+                    <main id="main-content" tabindex="-1">{{ $slot }}</main>
                 </div>
             </div>
         </div>

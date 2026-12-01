@@ -177,11 +177,38 @@
                                     </div>
                                 </div>
 
-                                <div class="space-y-2">
+                                <div
+                                    class="space-y-3"
+                                    x-data="{
+                                        productSearch: '',
+                                        searchableProducts: @js($products->map(fn ($product) => $product->name . ' ' . ($product->category ?: 'Sin categoría') . ' ' . ($product->station === 'bar' ? 'Barra' : 'Cocina'))->values()),
+                                        normalize(value) {
+                                            return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                                        }
+                                    }"
+                                >
                                     <h3 class="text-sm font-medium text-zinc-200">Productos</h3>
-                                    <div class="max-h-80 space-y-2 overflow-y-auto pr-1">
+                                    <div>
+                                        <label for="product-search" class="mb-1 block text-sm text-zinc-300">Buscar producto</label>
+                                        <input
+                                            id="product-search"
+                                            type="search"
+                                            x-model.debounce.150ms="productSearch"
+                                            autocomplete="off"
+                                            placeholder="Nombre, categoría o estación"
+                                            class="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white placeholder-zinc-400"
+                                        >
+                                    </div>
+                                    <p x-cloak x-show="productSearch.trim()" aria-live="polite" class="text-xs text-zinc-400">
+                                        <span x-text="searchableProducts.filter(product => normalize(product).includes(normalize(productSearch))).length"></span>
+                                        coincidencias
+                                    </p>
+                                    <div id="pos-products" class="max-h-80 space-y-2 overflow-y-auto pr-1" role="group" aria-label="Productos disponibles">
                                         @foreach ($products as $product)
-                                            <label class="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
+                                            <label
+                                                x-show="!productSearch.trim() || normalize(searchableProducts[{{ $loop->index }}]).includes(normalize(productSearch))"
+                                                class="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"
+                                            >
                                                 <span class="min-w-0">
                                                     <span class="block truncate text-sm font-medium text-white">{{ $product->name }}</span>
                                                     <span class="text-xs text-zinc-500">{{ $product->category ?: 'Sin categoría' }} · {{ $product->station === 'bar' ? 'Barra' : 'Cocina' }}</span>
@@ -194,6 +221,14 @@
                                             </label>
                                         @endforeach
                                     </div>
+                                    <p
+                                        x-cloak
+                                        x-show="productSearch.trim() && !searchableProducts.some(product => normalize(product).includes(normalize(productSearch)))"
+                                        role="status"
+                                        class="rounded-lg border border-dashed border-zinc-700 px-4 py-6 text-center text-sm text-zinc-400"
+                                    >
+                                        No encontramos productos con esa búsqueda.
+                                    </p>
                                 </div>
                                 <p class="rounded-lg bg-amber-500/10 p-3 text-xs text-amber-200">
                                     El sistema registra el tipo de comprobante, pero aún no lo emite ni lo declara ante SUNAT.

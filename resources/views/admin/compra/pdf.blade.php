@@ -72,7 +72,7 @@
                     <td>{{ $index + 1 }}</td>
                     <td>{{ $buy->user->name }}</td>
                     <td>{{ $buy->supplier->razonsocial }}</td>
-                    <td>${{ number_format($buy->total, 2) }}</td>
+                    <td>S/ {{ number_format($buy->total, 2) }}</td>
                     <td>{{ \Carbon\Carbon::parse($buy->date)->format('d/m/Y') }}</td>
                 </tr>
             @endforeach

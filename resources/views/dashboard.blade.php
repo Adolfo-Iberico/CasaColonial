@@ -17,7 +17,7 @@
                     <div class="flex items-start justify-between">
                         <div>
                             <p class="text-sm text-zinc-400">Ventas registradas del mes</p>
-                            <p class="mt-3 text-3xl font-bold text-white">${{ number_format($salesThisMonth, 2) }}</p>
+                            <p class="mt-3 text-3xl font-bold text-white">S/ {{ number_format($salesThisMonth, 2) }}</p>
                             <p class="mt-2 text-xs text-zinc-500">Órdenes no anuladas, menos saldos castigados</p>
                         </div>
                         <span class="rounded-xl bg-emerald-500/10 p-3 text-emerald-400">
@@ -32,7 +32,7 @@
                     <div class="flex items-start justify-between">
                         <div>
                             <p class="text-sm text-zinc-400">Cobros recibidos del mes</p>
-                            <p class="mt-3 text-3xl font-bold text-white">${{ number_format($collectionsThisMonth, 2) }}</p>
+                            <p class="mt-3 text-3xl font-bold text-white">S/ {{ number_format($collectionsThisMonth, 2) }}</p>
                             <p class="mt-2 text-xs text-zinc-500">Pagos registrados durante este mes</p>
                         </div>
                         <span class="rounded-xl bg-cyan-500/10 p-3 text-cyan-400">
@@ -49,7 +49,7 @@
                     <div class="flex items-start justify-between">
                         <div>
                             <p class="text-sm text-amber-300">Cortesías e incobrables del mes</p>
-                            <p class="mt-3 text-3xl font-bold text-white">${{ number_format($writtenOffThisMonth, 2) }}</p>
+                            <p class="mt-3 text-3xl font-bold text-white">S/ {{ number_format($writtenOffThisMonth, 2) }}</p>
                             <p class="mt-2 text-xs text-zinc-400">{{ number_format($closedWithoutPaymentCount) }} cierres sin cobro</p>
                         </div>
                         <span class="rounded-xl bg-amber-500/10 p-3 text-amber-400">
@@ -128,12 +128,16 @@
                                 <div
                                     class="w-5 rounded-t-md bg-indigo-500 transition-all hover:bg-indigo-400"
                                     style="height: {{ $month['sales_percent'] }}%"
-                                    title="Ventas: ${{ number_format($month['sales'], 2) }}"
+                                    title="Ventas: S/ {{ number_format($month['sales'], 2) }}"
+                                    role="img"
+                                    aria-label="Ventas de {{ $month['label'] }}: S/ {{ number_format($month['sales'], 2) }}"
                                 ></div>
                                 <div
                                     class="w-5 rounded-t-md bg-emerald-500 transition-all hover:bg-emerald-400"
                                     style="height: {{ $month['purchases_percent'] }}%"
-                                    title="Compras: ${{ number_format($month['purchases'], 2) }}"
+                                    title="Compras: S/ {{ number_format($month['purchases'], 2) }}"
+                                    role="img"
+                                    aria-label="Compras de {{ $month['label'] }}: S/ {{ number_format($month['purchases'], 2) }}"
                                 ></div>
                             </div>
                             <span class="pb-3 text-xs text-zinc-400">{{ $month['label'] }}</span>
@@ -150,10 +154,18 @@
                     <div class="mt-6">
                         <div class="mb-2 flex justify-between text-sm">
                             <span class="text-zinc-300">{{ $method['name'] }}</span>
-                            <span class="text-zinc-400">{{ $method['count'] }} pagos · ${{ number_format($method['total'], 2) }}</span>
+                            <span class="text-zinc-400">{{ $method['count'] }} pagos · S/ {{ number_format($method['total'], 2) }}</span>
                         </div>
                         <div class="h-2 overflow-hidden rounded-full bg-zinc-800">
-                            <div class="h-full rounded-full bg-violet-500" style="width: {{ $method['percent'] }}%"></div>
+                            <div
+                                class="h-full rounded-full bg-violet-500"
+                                style="width: {{ $method['percent'] }}%"
+                                role="progressbar"
+                                aria-label="Proporción de cobros por {{ $method['name'] }}"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                aria-valuenow="{{ $method['percent'] }}"
+                            ></div>
                         </div>
                     </div>
                 @empty
@@ -206,7 +218,7 @@
                                     <td class="px-5 py-4">{{ $order->nombre_plato }}</td>
                                     <td class="px-5 py-4">{{ $order->created_at?->format('d/m/Y') ?? '—' }}</td>
                                     @if (auth()->user()->hasPermission('dashboard.financials'))
-                                        <td class="px-5 py-4 text-right font-medium text-white">${{ number_format($order->total, 2) }}</td>
+                                        <td class="px-5 py-4 text-right font-medium text-white">S/ {{ number_format($order->total, 2) }}</td>
                                     @endif
                                 </tr>
                             @empty

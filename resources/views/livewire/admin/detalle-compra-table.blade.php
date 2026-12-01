@@ -73,8 +73,8 @@
                             </td>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ rtrim(rtrim(number_format((float) $detail->cantidad, 3, '.', ''), '0'), '.') }} {{ $detail->unit }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">
-                                ${{ number_format($detail->precio_unitario, 2) }}</td>  
-                            <td class="px-4 py-4 text-sm text-zinc-300">${{ number_format($detail->subtotal, 2) }}</td>
+                                S/ {{ number_format($detail->precio_unitario, 2) }}</td>
+                            <td class="px-4 py-4 text-sm text-zinc-300">S/ {{ number_format($detail->subtotal, 2) }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $detail->created_at?->format('d/m/Y') ?? '—' }}</td>
                             <td class="px-4 py-4 text-sm text-right">
                                 <!-- Botón Editar -->

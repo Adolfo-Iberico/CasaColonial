@@ -140,6 +140,8 @@ class RestaurantMvpTest extends TestCase
             ->get(route('pos.index'))
             ->assertOk()
             ->assertSee('Nueva venta')
+            ->assertSee('Buscar producto')
+            ->assertSee('Cantidad de Torta')
             ->assertSee('Torta');
 
         $this->actingAs($cashier)

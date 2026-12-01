@@ -3,7 +3,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<title>{{ $title ?? config('app.name') }}</title>
+@php($applicationName = config('app.name') === 'Laravel' ? 'Casa Colonial | Urubamba' : config('app.name'))
+<title>{{ $title ?? $applicationName }}</title>
 
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">

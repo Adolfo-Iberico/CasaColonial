@@ -15,7 +15,10 @@ class AuthenticationTest extends TestCase
     {
         $response = $this->get('/login');
 
-        $response->assertStatus(200);
+        $response
+            ->assertStatus(200)
+            ->assertSee('Inicia sesión en tu cuenta')
+            ->assertSee('Correo electrónico');
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void
@@ -43,9 +46,18 @@ class AuthenticationTest extends TestCase
             ->set('password', 'wrong-password')
             ->call('login');
 
-        $response->assertHasErrors('email');
+        $response
+            ->assertHasErrors('email')
+            ->assertSee('El correo o la contraseña no son correctos.');
 
         $this->assertGuest();
+    }
+
+    public function test_login_validation_messages_are_in_spanish(): void
+    {
+        LivewireVolt::test('auth.login')
+            ->call('login')
+            ->assertSee('El campo correo electrónico es obligatorio.');
     }
 
     public function test_users_can_logout(): void

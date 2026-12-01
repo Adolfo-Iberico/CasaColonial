@@ -65,7 +65,7 @@
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $loop->iteration }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $buy->user->name }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $buy->supplier->razonsocial }}</td>
-                            <td class="px-4 py-4 text-sm text-zinc-300">${{ number_format($buy->total, 2) }}</td>
+                            <td class="px-4 py-4 text-sm text-zinc-300">S/ {{ number_format($buy->total, 2) }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ \Carbon\Carbon::parse($buy->date)->format('d/m/Y') }}</td>
                             <td class="px-4 py-4 text-sm text-zinc-300">{{ $buy->igv_recuperable ? 'Sí' : 'No' }}</td>
                             <td class="px-4 py-4 text-sm text-right">

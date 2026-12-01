@@ -1,108 +1,96 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Restaurante Casa Colonial</title>
+    <meta name="description" content="Casa Colonial, restaurante de tradición y cocina en Urubamba.">
+    <meta name="theme-color" content="#09090b">
+    <title>Casa Colonial | Restaurante en Urubamba</title>
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=poppins:300,400,500,600,700,800" rel="stylesheet" />
-
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <!-- AOS for Animations -->
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-
-    <!-- Custom Styles -->
-    <style>
-        .bg-pharmacy {
-            background: url('https://scontent.flim6-4.fna.fbcdn.net/v/t39.30808-6/471415369_1672278780001052_383891410651156116_n.jpg?stp=dst-jpg_s960x960_tt6&_nc_cat=107&ccb=1-7&_nc_sid=cc71e4&_nc_eui2=AeGtXEdeKU6GbP7kF_LyeTXl72x6xJSA7yXvbHrElIDvJVXgSv2dkRRKF8ag3381Lc188WHYN7ocJCUxWirT5-n7&_nc_ohc=2CGtHH85gUAQ7kNvwGyijE_&_nc_oc=AdlYmUIZSzjsecXdhcoV6anVLnuf6LzlGBzyWikFor-DICzMjTsCDWoQoaC8LNW8Oz4&_nc_zt=23&_nc_ht=scontent.flim6-4.fna&_nc_gid=M1Y0qnoMnf-Gh22oYFeazA&oh=00_AfRVuobJbPB2wQFwhGddHvbdf1bHZkzFWh2nNQfKET11wA&oe=687A542C') no-repeat center center/cover;
-            height: 100vh;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .content {
-            position: relative;
-            z-index: 2;
-            text-align: center;
-            color: #fff;
-            padding: 20px;
-        }
-
-        .glass-card {
-            backdrop-filter: blur(10px);
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 15px;
-            padding: 2rem;
-            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
-        }
-
-        .title-gradient {
-            background: linear-gradient(90deg, #ff6b6b, #4ecdc4, #f7b733);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            font-weight: 800;
-            font-size: 3.5rem;
-            text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
-            animation: gradientShift 5s ease infinite;
-        }
-
-        @keyframes gradientShift {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
-
-        .subtitle-color {
-            background: linear-gradient(90deg, #a3e4d7, #96ceb4);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            font-size: 1.5rem;
-            text-shadow: 0 0 5px rgba(0, 0, 0, 0.4);
-            margin-bottom: 2rem;
-        }
-
-        .button-primary {
-            background-color: #ef4444;
-            padding: 12px 24px;
-            border-radius: 8px;
-            transition: all 0.3s ease;
-            font-weight: 600;
-            text-transform: uppercase;
-        }
-
-        .button-primary:hover {
-            background-color: #dc2626;
-            transform: translateY(-3px);
-            box-shadow: 0 5px 15px rgba(239, 68, 68, 0.4);
-        }
-    </style>
+    @vite(['resources/css/app.css'])
 </head>
-<body class="font-poppins">
-    <!-- Main Content -->
-    <div class="bg-pharmacy">
-        <div class="content flex flex-col items-center justify-center h-full">
-            <div class="glass-card">
-                <h1 class="title-gradient mb-6" data-aos="fade-up" data-aos-duration="1000">Casa Colonial</h1>
-                <p class="subtitle-color mb-8 text-white" data-aos="fade-up" data-aos-delay="200" data-aos-duration="1000">
-                    Restaurante en una encantadora casa colonial urbana, con balcones de madera y un ambiente que combina historia y tradición gastronómica en pleno corazón de la ciudad.
-                </p>
-                <div class="space-x-4" data-aos="fade-up" data-aos-delay="400" data-aos-duration="1000">
-                    <a href="{{ route('login') }}" class="button-primary text-white">Inicio</a>
-                </div>
-            </div>
-        </div>
-    </div>
+<body class="min-h-dvh bg-zinc-950 text-zinc-100 antialiased">
+    <a href="#main-content" class="sr-only fixed start-4 top-4 z-50 rounded-lg bg-white px-4 py-3 font-medium text-zinc-950 shadow-lg focus:not-sr-only">
+        Saltar al contenido principal
+    </a>
 
-    <!-- Initialize AOS -->
-    <script>
-        AOS.init();
-    </script>
+    <div class="relative isolate flex min-h-dvh flex-col overflow-hidden">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+            <div class="absolute -left-40 -top-40 size-[30rem] rounded-full bg-amber-500/10 blur-3xl"></div>
+            <div class="absolute -bottom-48 -right-32 size-[34rem] rounded-full bg-emerald-500/10 blur-3xl"></div>
+            <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(161,98,7,0.12),transparent_55%)]"></div>
+        </div>
+
+        <header class="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
+            <a href="{{ route('home') }}" class="flex min-w-0 items-center gap-3 rounded-lg" aria-label="Casa Colonial, inicio">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl border border-amber-300/20 bg-amber-400/10 text-amber-200">
+                    <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6M8 10h.01M16 10h.01" />
+                    </svg>
+                </span>
+                <span class="truncate text-sm font-semibold tracking-wide text-white sm:text-base">Casa Colonial <span class="font-normal text-zinc-400">| Urubamba</span></span>
+            </a>
+
+            <a href="{{ route('login') }}" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900/70 px-4 py-2 text-sm font-semibold text-zinc-100 transition hover:border-amber-300/50 hover:bg-zinc-800">
+                Ingresar
+            </a>
+        </header>
+
+        <main id="main-content" tabindex="-1" class="mx-auto flex w-full max-w-7xl flex-1 items-center px-5 py-12 sm:px-8 sm:py-16">
+            <section aria-labelledby="welcome-title" class="grid w-full items-center gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)] lg:gap-16">
+                <div class="max-w-3xl">
+                    <p class="inline-flex items-center gap-2 rounded-full border border-amber-300/20 bg-amber-300/[0.06] px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-amber-200">
+                        <span class="size-1.5 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        Restaurante · Urubamba, Cusco
+                    </p>
+
+                    <h1 id="welcome-title" class="mt-6 text-5xl font-semibold tracking-tight text-white sm:text-6xl lg:text-7xl">
+                        Casa <span class="text-amber-200">Colonial</span>
+                    </h1>
+                    <p class="mt-5 max-w-2xl text-lg leading-8 text-zinc-300 sm:text-xl">
+                        Tradición y cocina en una casa colonial, con balcones de madera y un ambiente que celebra la historia y la gastronomía local.
+                    </p>
+
+                    <div class="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
+                        <a href="{{ route('login') }}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-amber-300 px-6 py-3 text-sm font-bold text-zinc-950 transition hover:bg-amber-200">
+                            Acceder al sistema
+                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6" />
+                            </svg>
+                        </a>
+                        <p class="text-sm text-zinc-400">Acceso para el equipo de Casa Colonial</p>
+                    </div>
+                </div>
+
+                <aside aria-label="Sobre Casa Colonial" class="relative mx-auto w-full max-w-md">
+                    <div aria-hidden="true" class="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-amber-300/20 via-transparent to-emerald-400/10 blur-xl"></div>
+                    <div class="relative overflow-hidden rounded-3xl border border-white/10 bg-zinc-900/80 p-7 shadow-2xl shadow-black/30 sm:p-9">
+                        <div class="flex items-center gap-3">
+                            <span class="flex size-10 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
+                                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+                                </svg>
+                            </span>
+                            <p class="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-200">Nuestra esencia</p>
+                        </div>
+                        <p class="mt-6 text-2xl font-medium leading-snug text-white">
+                            Un espacio para disfrutar la cocina y la historia del Valle Sagrado.
+                        </p>
+                        <div class="mt-8 border-t border-white/10 pt-5">
+                            <p class="text-sm leading-6 text-zinc-400">
+                                Una experiencia acogedora, inspirada en la arquitectura colonial y en los sabores de nuestra tierra.
+                            </p>
+                        </div>
+                    </div>
+                </aside>
+            </section>
+        </main>
+
+        <footer class="mx-auto w-full max-w-7xl px-5 pb-6 sm:px-8">
+            <p class="border-t border-white/10 pt-5 text-xs text-zinc-500">
+                &copy; {{ now()->year }} Casa Colonial · Urubamba
+            </p>
+        </footer>
+    </div>
 </body>
 </html>

@@ -681,8 +681,8 @@ class InventoryWorkflowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.orden.index'))
             ->assertOk()
-            ->assertSee('Cobrado: $20.00')
-            ->assertSee('Castigado: $30.00');
+            ->assertSee('Cobrado: S/ 20.00')
+            ->assertSee('Castigado: S/ 30.00');
         $this->assertDatabaseHas('order_payments', [
             'order_id' => $paidOrder->id,
             'amount' => '20.00',
