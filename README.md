@@ -7,19 +7,20 @@ Sistema de gestión administrativa desarrollado con Laravel para centralizar las
 - Gestión de clientes y proveedores.
 - Registro de compras y sus detalles.
 - Administración de mesas y órdenes.
-- Exportación de información a PDF.
+- Exportación de información a PDF, incluyendo reportes de compras y detalles de compra.
 - Autenticación de usuarios y gestión de perfil, contraseña y apariencia.
 - Roles para administración, caja/barra, mozo, cocina, panadería, limpieza y reparto.
 - Permisos aplicados en rutas, navegación y acciones de cada módulo.
 - Registro público deshabilitado: las cuentas las crea un administrador desde Gestión de usuarios.
 - MVP operativo de POS/caja, comandas de salón y pantalla KDS para barra y cocina.
-- Entrega parcial por producto: barra puede entregar bebidas listas mientras cocina prepara los demás ítems; la orden pasa a cobro cuando se entregan todos.
+- Entrega parcial por producto: barra puede entregar bebidas listas mientras cocina prepara los demás ítems; solo se aceptan cobros cuando todos los productos están entregados.
 - Pagos en efectivo, Yape, Plin, tarjeta y transferencia; registra abonos y normaliza referencias quitando separadores. Evita duplicados en Yape, Plin y transferencia; las referencias de tarjeta se conservan, pero pueden repetirse.
 - Apertura y cierre de caja por usuario, con efectivo esperado, contado, diferencia y resumen de cobros por medio de pago.
 - Carta de productos con precio y estación de preparación; cada venta guarda el precio y nombre aplicados.
 - Estados de mesa derivados de las órdenes: libre, ocupada, por cobrar o fuera de servicio.
 - Inventario de insumos con unidades base, stock mínimo, alertas y registro de movimientos.
 - Recetas ligadas a productos; al crear/enviar una comanda se descuentan automáticamente sus insumos.
+- La edición de recetas se sincroniza con el consumo de inventario para evitar aplicar una receta a medio actualizar.
 - Compras vinculables opcionalmente a insumos: recibir, editar o eliminar una compra actualiza o revierte el stock.
 - En cada compra se indica si el IGV es recuperable; solo en ese caso se excluye del costo del insumo.
 - La pantalla de recetas lista productos activos sin receta y ofrece a caja/administración un reporte de costo estimado y margen por producto, calculado sobre ventas sin IGV cuando `PRICES_INCLUDE_IGV=true` (por defecto).

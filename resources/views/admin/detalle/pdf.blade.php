@@ -62,6 +62,7 @@
                 <th>#</th>
                 <th>Compra</th>
                 <th>Proveedor</th>
+                <th>Detalle</th>
                 <th>Cantidad</th>
                 <th>Precio Unitario</th>
                 <th>Subtotal</th>
@@ -73,11 +74,12 @@
                 <tr>
                     <td>{{ $index + 1 }}</td>
                     <td>{{ $detail->buy_id }}</td>
+                    <td>{{ $detail->buy?->supplier?->razonsocial ?? '—' }}</td>
                     <td>{{ $detail->name }}</td>
                     <td>{{ $detail->cantidad }}</td>
                     <td>{{ number_format($detail->precio_unitario, 2) }}</td>
                     <td>{{ number_format($detail->subtotal, 2) }}</td>
-                    <td>{{ $detail->fecha->format('d/m/Y') }}</td>
+                    <td>{{ $detail->created_at?->format('d/m/Y') ?? '—' }}</td>
                 </tr>
             @endforeach
         </tbody>

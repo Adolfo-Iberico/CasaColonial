@@ -186,6 +186,37 @@ class RestaurantMvpTest extends TestCase
                 'method' => 'cash',
                 'amount' => '8.00',
             ])
+            ->assertSessionHasErrors([
+                'amount' => 'Solo se puede cobrar cuando todos los productos estén entregados.',
+            ]);
+        $this->assertDatabaseCount('order_payments', 0);
+
+        $item = $order->items()->firstOrFail();
+        $item->update(['status' => 'ready']);
+        $order->update(['status' => 'ready']);
+
+        $this->actingAs($cashier)
+            ->post(route('pos.orders.payments.store', $order), [
+                'method' => 'cash',
+                'amount' => '8.00',
+            ])
+            ->assertSessionHasErrors([
+                'amount' => 'Solo se puede cobrar cuando todos los productos estén entregados.',
+            ]);
+        $this->assertDatabaseCount('order_payments', 0);
+
+        $waiter = User::factory()->create(['role' => 'waiter']);
+        $this->actingAs($waiter)
+            ->post(route('comandas.orders.items.served', [$order, $item]))
+            ->assertRedirect(route('comandas.index'));
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'served']);
+
+        $this->actingAs($cashier)
+            ->post(route('pos.orders.payments.store', $order), [
+                'method' => 'cash',
+                'amount' => '8.00',
+            ])
             ->assertRedirect(route('pos.index'));
 
         $this->actingAs($cashier)
@@ -287,6 +318,7 @@ class RestaurantMvpTest extends TestCase
     public function test_card_voucher_references_can_repeat(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier_bar']);
+        $waiter = User::factory()->create(['role' => 'waiter']);
         $product = $this->createProduct('Torta', 'kitchen', '20.00');
 
         $this->actingAs($cashier)
@@ -302,6 +334,13 @@ class RestaurantMvpTest extends TestCase
                 ->assertRedirect(route('pos.index'));
 
             $order = Order::query()->latest('id')->firstOrFail();
+            $item = $order->items()->firstOrFail();
+            $item->update(['status' => 'ready']);
+            $order->update(['status' => 'ready']);
+            $this->actingAs($waiter)
+                ->post(route('comandas.orders.items.served', [$order, $item]))
+                ->assertRedirect(route('comandas.index'));
+
             $this->actingAs($cashier)
                 ->post(route('pos.orders.payments.store', $order), [
                     'method' => 'card',

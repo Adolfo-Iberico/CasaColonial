@@ -7,6 +7,7 @@ use App\Models\BuyDetails;
 use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Product;
 use App\Models\Recipe;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -238,6 +239,7 @@ class InventoryService
         }
 
         $item = OrderItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
+        Product::query()->whereKey($item->product_id)->lockForUpdate()->firstOrFail();
 
         $recipes = Recipe::query()
             ->where('product_id', $item->product_id)

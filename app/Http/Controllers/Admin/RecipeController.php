@@ -113,7 +113,15 @@ class RecipeController extends Controller
             ]);
         }
 
-        $recipe->delete();
+        DB::transaction(function () use ($product, $recipe): void {
+            Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+            Recipe::query()
+                ->whereKey($recipe->id)
+                ->where('product_id', $product->id)
+                ->lockForUpdate()
+                ->firstOrFail()
+                ->delete();
+        });
 
         return redirect()->route('admin.recipes.index')->with('success', 'Ingrediente retirado de la receta.');
     }

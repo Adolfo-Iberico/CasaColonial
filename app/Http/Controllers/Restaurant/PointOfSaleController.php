@@ -184,6 +184,12 @@ class PointOfSaleController extends Controller
                 ]);
             }
 
+            if ($lockedOrder->status !== 'served') {
+                throw ValidationException::withMessages([
+                    'amount' => 'Solo se puede cobrar cuando todos los productos estén entregados.',
+                ]);
+            }
+
             $paidCents = (int) round((float) $lockedOrder->payments()->sum('amount') * 100);
             $totalCents = (int) round((float) $lockedOrder->total * 100);
             $amountCents = (int) round((float) $validated['amount'] * 100);

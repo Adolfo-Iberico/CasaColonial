@@ -110,7 +110,10 @@ class CompraController extends Controller
     // Métodos para exportar a PDF y Excel
     public function exportPdf()
     {
-        $buys = Buy::where('status', true)->get();
+        $buys = Buy::query()
+            ->with(['user', 'supplier'])
+            ->orderBy('id')
+            ->get();
         $pdf = Pdf::loadView('admin.compra.pdf', compact('buys'));
 
         return $pdf->download('reporte_compras.pdf');

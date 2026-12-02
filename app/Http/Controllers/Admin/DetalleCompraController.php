@@ -59,10 +59,13 @@ class DetalleCompraController extends Controller
 
     public function exportPdf()
     {
-        $buyDetails = BuyDetails::where('status', true)->get();
-        $pdf = Pdf::loadView('admin.compra.pdf', compact('buyDetails'));
+        $details = BuyDetails::query()
+            ->with('buy.supplier')
+            ->orderBy('id')
+            ->get();
+        $pdf = Pdf::loadView('admin.detalle.pdf', compact('details'));
 
-        return $pdf->download('reporte_compras.pdf');
+        return $pdf->download('reporte_detalle_compras.pdf');
     }
 
     private function rules(): array
