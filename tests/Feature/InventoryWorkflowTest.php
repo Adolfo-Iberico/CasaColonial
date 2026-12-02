@@ -143,9 +143,60 @@ class InventoryWorkflowTest extends TestCase
         $this->assertEquals(1.0, (float) $ingredient->fresh()->stock_quantity);
         $this->assertEquals(100.0, (float) $ingredient->fresh()->average_unit_cost);
         $this->assertDatabaseHas('stock_movements', [
+            'type' => 'purchase',
+            'reference_type' => 'buy_detail',
+            'reference_id' => $detail->id,
+            'unit_cost' => '118.0000',
+            'revalued_unit_cost' => '100.0000',
+        ]);
+        $this->assertDatabaseHas('stock_movements', [
             'type' => 'purchase_revaluation',
             'reference_type' => 'buy',
             'reference_id' => $buy->id,
+            'unit_cost' => '100.0000',
+        ]);
+    }
+
+    public function test_reversing_a_revalued_purchase_uses_its_latest_effective_cost(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $buy = $this->createBuy($admin);
+        $ingredient = $this->createIngredient('Harina', 'kg');
+        $detail = BuyDetails::create([
+            'buy_id' => $buy->id,
+            'ingredient_id' => $ingredient->id,
+            'name' => 'Harina',
+            'cantidad' => '1',
+            'unit' => 'kg',
+            'precio_unitario' => '118.00',
+            'subtotal' => '118.00',
+        ]);
+        app(\App\Services\InventoryService::class)->receivePurchaseDetail($detail, $admin);
+
+        $this->actingAs($admin)
+            ->put(route('admin.compra.update', $buy), [
+                'user_id' => $admin->id,
+                'supplier_id' => $buy->supplier_id,
+                'total' => '118.00',
+                'date' => $buy->date,
+                'igv_recuperable' => '1',
+            ])
+            ->assertRedirect(route('admin.compra.index'));
+
+        $this->assertSame('100.0000', StockMovement::query()
+            ->where('type', 'purchase')
+            ->where('reference_id', $detail->id)
+            ->value('revalued_unit_cost'));
+
+        $this->actingAs($admin)
+            ->delete(route('admin.detalle.destroy', $detail))
+            ->assertRedirect(route('admin.detalle.index'));
+
+        $this->assertEquals(0.0, (float) $ingredient->fresh()->stock_quantity);
+        $this->assertDatabaseHas('stock_movements', [
+            'type' => 'purchase_reversal',
+            'reference_type' => 'buy_detail',
+            'reference_id' => $detail->id,
             'unit_cost' => '100.0000',
         ]);
     }
@@ -294,6 +345,13 @@ class InventoryWorkflowTest extends TestCase
 
         $ingredient = Ingredient::firstOrFail();
         $this->assertEquals(2.5, (float) $ingredient->stock_quantity);
+        $this->assertDatabaseHas('stock_movements', [
+            'ingredient_id' => $ingredient->id,
+            'type' => 'opening',
+            'quantity' => '2.500',
+            'unit' => 'L',
+            'notes' => 'Stock inicial',
+        ]);
 
         $this->actingAs($admin)
             ->post(route('admin.inventory.ingredients.adjustments.store', $ingredient), [
@@ -825,6 +883,12 @@ class InventoryWorkflowTest extends TestCase
         $cashier = User::factory()->create(['role' => 'cashier_bar']);
         $ingredient = $this->createIngredient('Harina', 'kg', '1.000');
         $product = $this->createProduct();
+        $pendingProduct = Product::create([
+            'name' => 'Té',
+            'price' => '3.00',
+            'station' => 'bar',
+            'active' => true,
+        ]);
         Recipe::create([
             'product_id' => $product->id,
             'ingredient_id' => $ingredient->id,
@@ -833,24 +897,31 @@ class InventoryWorkflowTest extends TestCase
         ]);
         $this->actingAs($waiter)->post(route('comandas.orders.store'), [
             'service_type' => 'takeaway',
-            'items' => [$product->id => 1],
+            'items' => [$product->id => 1, $pendingProduct->id => 1],
         ])->assertRedirect(route('comandas.index'));
 
         $order = Order::with('items')->firstOrFail();
-        $item = $order->items->first();
-        $item->update(['status' => 'ready']);
-        $order->update(['status' => 'served']);
+        $servedItem = $order->items->firstWhere('product_id', $product->id);
+        $servedItem->update(['status' => 'served']);
+        $order->update(['status' => 'pending']);
 
         $this->actingAs($cashier)
-            ->post(route('comandas.orders.items.cancel', [$order, $item]), ['reason' => 'Entrega realizada'])
-            ->assertSessionHasErrors('order');
+            ->get(route('comandas.index'))
+            ->assertOk()
+            ->assertSee('Hay productos entregados: anula los pendientes uno por uno');
+
         $this->actingAs($cashier)
             ->post(route('comandas.orders.cancel', $order), ['reason' => 'Entrega realizada'])
-            ->assertSessionHasErrors('order');
+            ->assertSessionHasErrors([
+                'order' => 'No se puede anular una comanda con productos ya entregados. Anula los productos pendientes uno por uno y luego cobra el saldo o solicita a administración cerrarla sin cobro.',
+            ]);
+        $this->actingAs($cashier)
+            ->post(route('comandas.orders.items.cancel', [$order, $servedItem]), ['reason' => 'Entrega realizada'])
+            ->assertSessionHasErrors('item');
 
         $this->assertEquals(0.9, (float) $ingredient->fresh()->stock_quantity);
-        $this->assertDatabaseHas('order_items', ['id' => $item->id, 'status' => 'ready']);
-        $this->assertDatabaseMissing('stock_movements', ['order_item_id' => $item->id, 'type' => 'waste']);
+        $this->assertDatabaseHas('order_items', ['id' => $servedItem->id, 'status' => 'served']);
+        $this->assertDatabaseMissing('stock_movements', ['order_item_id' => $servedItem->id, 'type' => 'waste']);
     }
 
     public function test_kitchen_roles_can_view_inventory_and_recipes_and_record_waste_only(): void

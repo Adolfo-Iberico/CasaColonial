@@ -13,6 +13,7 @@ class StockMovement extends Model
         'quantity',
         'unit',
         'unit_cost',
+        'revalued_unit_cost',
         'reference_type',
         'reference_id',
         'order_item_id',
@@ -28,6 +29,7 @@ class StockMovement extends Model
         return [
             'quantity' => 'decimal:3',
             'unit_cost' => 'decimal:4',
+            'revalued_unit_cost' => 'decimal:4',
             'reclassified_at' => 'datetime',
         ];
     }

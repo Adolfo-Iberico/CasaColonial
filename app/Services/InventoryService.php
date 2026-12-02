@@ -54,8 +54,9 @@ class InventoryService
             ->where('reference_id', $detail->id)
             ->latest('id')
             ->first();
-        $unitCost = $purchaseMovement?->unit_cost !== null
-            ? (float) $purchaseMovement->unit_cost
+        $effectiveUnitCost = $purchaseMovement?->revalued_unit_cost ?? $purchaseMovement?->unit_cost;
+        $unitCost = $effectiveUnitCost !== null
+            ? (float) $effectiveUnitCost
             : $this->purchaseUnitCost($detail, $quantity);
 
         $this->move(
@@ -106,7 +107,11 @@ class InventoryService
                     $detail = $purchase ? $detailsById->get($purchase->reference_id) : null;
 
                     if ($purchase && $detail && $availableQuantity > 0) {
-                        $oldUnitCost = (float) $purchase->unit_cost;
+                        $oldUnitCost = (float) (
+                            $purchase->revalued_unit_cost
+                            ?? $purchase->unit_cost
+                            ?? $this->purchaseUnitCost($detail, (float) $purchase->quantity, $wasIgvRecoverable)
+                        );
                         $newUnitCost = $this->purchaseUnitCost(
                             $detail,
                             (float) $purchase->quantity,
@@ -169,6 +174,20 @@ class InventoryService
                 throw ValidationException::withMessages([
                     'igv_recuperable' => 'No se pudo revalorizar el insumo porque el historial de movimientos no coincide con su stock actual.',
                 ]);
+            }
+
+            foreach ($ingredientPurchases as $purchase) {
+                $detail = $detailsById->get($purchase->reference_id);
+
+                if ($detail) {
+                    $purchase->update([
+                        'revalued_unit_cost' => $this->purchaseUnitCost(
+                            $detail,
+                            (float) $purchase->quantity,
+                            $isIgvRecoverable
+                        ),
+                    ]);
+                }
             }
 
             $valueAdjustment = 0.0;

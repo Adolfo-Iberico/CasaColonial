@@ -202,6 +202,15 @@
                                     @endif
                                 @endforeach
                             </ul>
+                            @if (
+                                auth()->user()->hasPermission('orders.cancel')
+                                && $order->items->contains(fn ($item) => $item->status === 'served')
+                                && $order->items->contains(fn ($item) => ! in_array($item->status, ['cancelled', 'served'], true))
+                            )
+                                <p class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                                    Hay productos entregados: anula los pendientes uno por uno y luego cobra el saldo o solicita a administración cerrar la comanda sin cobro.
+                                </p>
+                            @endif
                             @if (auth()->user()->hasPermission('dashboard.financials'))
                                 <div class="mt-4 border-t border-zinc-800 pt-3 text-sm text-zinc-300">
                                     Total S/ {{ number_format($order->total, 2) }} · Saldo S/ {{ number_format($order->balanceDue(), 2) }}

@@ -176,13 +176,21 @@ class OrderModificationService
         return DB::transaction(function () use ($order, $reason, $user): Order {
             $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $this->ensureOpenAndUnpaid($order);
-            $this->ensureNotServed($order);
 
             if ($order->items()->where('status', 'served')->exists()) {
+                $hasPendingItems = $order->items()
+                    ->whereIn('status', ['pending', 'preparing', 'ready'])
+                    ->exists();
+                $message = $hasPendingItems
+                    ? 'No se puede anular una comanda con productos ya entregados. Anula los productos pendientes uno por uno y luego cobra el saldo o solicita a administración cerrarla sin cobro.'
+                    : 'No se puede anular una comanda con productos ya entregados. Cobra el saldo o solicita a administración cerrarla sin cobro.';
+
                 throw ValidationException::withMessages([
-                    'order' => 'No se puede anular una comanda con productos ya entregados.',
+                    'order' => $message,
                 ]);
             }
+
+            $this->ensureNotServed($order);
 
             if (! $user->hasPermission('orders.cancel')) {
                 throw new AuthorizationException;
