@@ -14,8 +14,6 @@ use App\Services\OrderCreationService;
 use App\Services\OrderModificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ComandaController extends Controller
@@ -110,21 +108,22 @@ class ComandaController extends Controller
             ->with('success', "Comanda #{$order->id} anulada; el inventario fue revertido.");
     }
 
-    public function markServed(Order $order): RedirectResponse
+    public function markItemServed(
+        Order $order,
+        OrderItem $item,
+        OrderModificationService $modifications
+    ): RedirectResponse {
+        $modifications->markItemServed($order, $item);
+
+        return redirect()->route('comandas.index')
+            ->with('success', "Producto {$item->product_name} de la comanda #{$order->id} marcado como entregado.");
+    }
+
+    public function markServed(Order $order, OrderModificationService $modifications): RedirectResponse
     {
-        DB::transaction(function () use ($order): void {
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+        $modifications->markReadyItemsServed($order);
 
-            if ($lockedOrder->status !== 'ready') {
-                throw ValidationException::withMessages([
-                    'order' => 'La comanda solo puede marcarse como entregada cuando todos sus productos están listos.',
-                ]);
-            }
-
-            $lockedOrder->status = $lockedOrder->isPaid() ? 'completed' : 'served';
-            $lockedOrder->save();
-        });
-
-        return redirect()->route('comandas.index')->with('success', "Comanda #{$order->id} marcada como entregada.");
+        return redirect()->route('comandas.index')
+            ->with('success', "Productos listos de la comanda #{$order->id} marcados como entregados.");
     }
 }

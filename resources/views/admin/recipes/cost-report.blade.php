@@ -6,7 +6,7 @@
                     <p class="text-sm font-medium uppercase tracking-[0.2em] text-indigo-400">Análisis financiero</p>
                     <h1 class="mt-2 text-3xl font-bold text-white">Costo y margen por producto</h1>
                     <p class="mt-1 max-w-3xl text-sm text-zinc-400">
-                        Estimación basada en el costo promedio de los insumos y el precio actual de venta. No incluye mano de obra, gastos operativos ni impuestos de venta.
+                        El margen compara el costo promedio de los insumos con el precio de venta sin IGV cuando PRICES_INCLUDE_IGV está activo. No incluye mano de obra ni gastos operativos.
                     </p>
                 </div>
                 <a href="{{ route('admin.recipes.index') }}" class="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800">
@@ -19,7 +19,8 @@
                     <thead class="bg-zinc-950/50">
                         <tr>
                             <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-400">Producto</th>
-                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-zinc-400">Precio</th>
+                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-zinc-400">Precio publicado</th>
+                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-zinc-400">Venta neta sin IGV</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-zinc-400">Costo receta</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-zinc-400">Margen bruto</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-zinc-400">Margen %</th>
@@ -38,6 +39,7 @@
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-4 text-right text-sm text-zinc-300">S/ {{ number_format((float) $row['product']->price, 2) }}</td>
+                                <td class="whitespace-nowrap px-4 py-4 text-right text-sm text-zinc-300">S/ {{ number_format($row['net_sale_price'], 2) }}</td>
                                 <td class="whitespace-nowrap px-4 py-4 text-right text-sm text-zinc-300">
                                     {{ $row['recipe_cost'] === null ? 'No valorizado' : 'S/ '.number_format($row['recipe_cost'], 2) }}
                                 </td>
@@ -50,7 +52,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-4 py-10 text-center text-sm text-zinc-400">
+                                <td colspan="6" class="px-4 py-10 text-center text-sm text-zinc-400">
                                     No hay productos activos con receta para calcular.
                                 </td>
                             </tr>

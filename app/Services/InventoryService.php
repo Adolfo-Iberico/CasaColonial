@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Buy;
 use App\Models\BuyDetails;
 use App\Models\Ingredient;
 use App\Models\Order;
@@ -9,11 +10,11 @@ use App\Models\OrderItem;
 use App\Models\Recipe;
 use App\Models\StockMovement;
 use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class InventoryService
 {
-    private const RECOVERABLE_IGV_RATE = 0.18;
-
     public function __construct(private InventoryUnitConverter $units) {}
 
     public function receivePurchaseDetail(BuyDetails $detail, User $user): void
@@ -68,6 +69,147 @@ class InventoryService
             null,
             $unitCost
         );
+    }
+
+    public function revaluePurchase(
+        Buy $buy,
+        Collection $details,
+        bool $wasIgvRecoverable,
+        bool $isIgvRecoverable,
+        User $user
+    ): void {
+        $detailsById = $details->keyBy('id');
+        $detailIds = $detailsById->keys();
+        $purchaseMovements = StockMovement::query()
+            ->where('type', 'purchase')
+            ->where('reference_type', 'buy_detail')
+            ->whereIn('reference_id', $detailIds)
+            ->get()
+            ->groupBy('ingredient_id');
+
+        foreach ($purchaseMovements as $ingredientId => $ingredientPurchases) {
+            $ingredient = Ingredient::query()->whereKey($ingredientId)->lockForUpdate()->firstOrFail();
+            $ledger = StockMovement::query()
+                ->where('ingredient_id', $ingredient->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            $targetShares = [];
+            $ledgerQuantity = 0.0;
+
+            foreach ($ledger as $movement) {
+                $quantity = (float) $movement->quantity;
+
+                if ($quantity > 0) {
+                    $availableQuantity = max(0, $ledgerQuantity + $quantity) - max(0, $ledgerQuantity);
+                    $purchase = $ingredientPurchases->firstWhere('id', $movement->id);
+                    $detail = $purchase ? $detailsById->get($purchase->reference_id) : null;
+
+                    if ($purchase && $detail && $availableQuantity > 0) {
+                        $oldUnitCost = (float) $purchase->unit_cost;
+                        $newUnitCost = $this->purchaseUnitCost(
+                            $detail,
+                            (float) $purchase->quantity,
+                            $isIgvRecoverable
+                        );
+
+                        $targetShares[$movement->id] = [
+                            'detail_id' => $detail->id,
+                            'quantity' => $availableQuantity,
+                            'unit_cost_delta' => $newUnitCost - $oldUnitCost,
+                        ];
+                    }
+
+                    $ledgerQuantity += $quantity;
+
+                    continue;
+                }
+
+                if ($quantity < 0) {
+                    $previousQuantity = $ledgerQuantity;
+                    $ledgerQuantity += $quantity;
+                    $isPurchaseReversal = $movement->type === 'purchase_reversal'
+                        && $movement->reference_type === 'buy_detail'
+                        && $detailIds->contains($movement->reference_id);
+
+                    if ($isPurchaseReversal) {
+                        $remainingToReverse = abs($quantity);
+
+                        foreach (array_reverse(array_keys($targetShares)) as $shareId) {
+                            if ($targetShares[$shareId]['detail_id'] !== (int) $movement->reference_id) {
+                                continue;
+                            }
+
+                            $reversedQuantity = min($remainingToReverse, $targetShares[$shareId]['quantity']);
+                            $targetShares[$shareId]['quantity'] -= $reversedQuantity;
+                            $remainingToReverse -= $reversedQuantity;
+
+                            if ($remainingToReverse <= 0) {
+                                break;
+                            }
+                        }
+
+                        continue;
+                    }
+
+                    $remainingRatio = $previousQuantity > 0
+                        ? max(0, $ledgerQuantity) / $previousQuantity
+                        : 0;
+
+                    foreach ($targetShares as &$share) {
+                        $share['quantity'] *= $remainingRatio;
+                    }
+                    unset($share);
+                }
+            }
+
+            $currentQuantity = (float) $ingredient->stock_quantity;
+
+            if (abs($ledgerQuantity - $currentQuantity) > 0.001) {
+                throw ValidationException::withMessages([
+                    'igv_recuperable' => 'No se pudo revalorizar el insumo porque el historial de movimientos no coincide con su stock actual.',
+                ]);
+            }
+
+            $valueAdjustment = 0.0;
+            $affectedQuantity = 0.0;
+
+            foreach ($targetShares as $share) {
+                $affectedQuantity += $share['quantity'];
+                $valueAdjustment += $share['quantity'] * $share['unit_cost_delta'];
+            }
+
+            if ($currentQuantity > 0 && $valueAdjustment !== 0.0) {
+                $oldAverageUnitCost = (float) $ingredient->average_unit_cost;
+                $ingredient->average_unit_cost = round(
+                    $oldAverageUnitCost + ($valueAdjustment / $currentQuantity),
+                    4
+                );
+                $ingredient->save();
+            }
+
+            $change = $wasIgvRecoverable ? 'recuperable a no recuperable' : 'no recuperable a recuperable';
+            $notes = sprintf(
+                'Revalorización de compra #%d: IGV %s; stock afectado %.3f %s; valor ajustado S/ %.2f.',
+                $buy->id,
+                $change,
+                $affectedQuantity,
+                $ingredient->base_unit,
+                $valueAdjustment
+            );
+
+            StockMovement::create([
+                'ingredient_id' => $ingredient->id,
+                'recorded_by' => $user->id,
+                'type' => 'purchase_revaluation',
+                'quantity' => 0,
+                'unit' => $ingredient->base_unit,
+                'unit_cost' => $ingredient->average_unit_cost,
+                'reference_type' => 'buy',
+                'reference_id' => $buy->id,
+                'notes' => $notes,
+            ]);
+        }
     }
 
     public function consumeOrderItem(OrderItem $item, User $user): void
@@ -296,16 +438,19 @@ class InventoryService
         ]);
     }
 
-    private function purchaseUnitCost(BuyDetails $detail, float $quantity): ?float
-    {
+    private function purchaseUnitCost(
+        BuyDetails $detail,
+        float $quantity,
+        ?bool $igvRecoverable = null
+    ): ?float {
         if ($quantity <= 0) {
             return null;
         }
 
         $grossUnitCost = (float) $detail->subtotal / $quantity;
-        $igvRecoverable = (bool) $detail->buy()->value('igv_recuperable');
+        $igvRecoverable ??= (bool) $detail->buy()->value('igv_recuperable');
         $unitCost = $igvRecoverable
-            ? $grossUnitCost / (1 + self::RECOVERABLE_IGV_RATE)
+            ? $grossUnitCost / (1 + (float) config('app.igv_rate', 0.18))
             : $grossUnitCost;
 
         return round($unitCost, 4);

@@ -102,6 +102,27 @@ class RestaurantMvpTest extends TestCase
         Livewire::test(KitchenDisplay::class)
             ->call('advance', $barItem->id);
 
+        $this->actingAs($waiter)
+            ->post(route('comandas.orders.items.served', [$order, $kitchenItem]))
+            ->assertSessionHasErrors('item');
+
+        $this->actingAs($waiter)
+            ->get(route('comandas.index'))
+            ->assertOk()
+            ->assertSee('Entregar Latte');
+
+        $this->actingAs($waiter)
+            ->post(route('comandas.orders.items.served', [$order, $barItem]))
+            ->assertRedirect(route('comandas.index'));
+
+        $this->assertDatabaseHas('order_items', ['id' => $barItem->id, 'status' => 'served']);
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'pending']);
+
+        $administrator = User::factory()->create(['role' => 'administrator']);
+        $this->actingAs($administrator)
+            ->post(route('comandas.orders.cancel', $order), ['reason' => 'Anulación de prueba'])
+            ->assertSessionHasErrors('order');
+
         $cook = User::factory()->create(['role' => 'cook']);
         $this->actingAs($cook)
             ->get(route('kds.index'))
@@ -119,6 +140,8 @@ class RestaurantMvpTest extends TestCase
             ->post(route('comandas.orders.served', $order))
             ->assertRedirect(route('comandas.index'));
 
+        $this->assertDatabaseHas('order_items', ['id' => $barItem->id, 'status' => 'served']);
+        $this->assertDatabaseHas('order_items', ['id' => $kitchenItem->id, 'status' => 'served']);
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'served']);
     }
 

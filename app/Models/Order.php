@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class Order extends Model
 {
@@ -87,6 +88,27 @@ class Order extends Model
     public function isPaid(): bool
     {
         return $this->balanceDue() === 0.0;
+    }
+
+    public static function statusForItemStatuses(Collection $statuses): string
+    {
+        $statuses = $statuses
+            ->reject(fn (string $status): bool => $status === 'cancelled')
+            ->values();
+
+        if ($statuses->isEmpty()) {
+            return 'cancelled';
+        }
+
+        if ($statuses->every(fn (string $status): bool => $status === 'served')) {
+            return 'served';
+        }
+
+        if ($statuses->every(fn (string $status): bool => in_array($status, ['ready', 'served'], true))) {
+            return 'ready';
+        }
+
+        return $statuses->contains('preparing') ? 'preparing' : 'pending';
     }
 
     public function statusLabel(): string

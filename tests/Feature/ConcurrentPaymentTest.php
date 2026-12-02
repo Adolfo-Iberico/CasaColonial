@@ -47,9 +47,18 @@ class ConcurrentPaymentTest extends TestCase
 
         try {
             $first = $this->startWorker('first', $directory, $order->id, $cashiers[0]->id);
-            $this->assertFileAppears($directory.DIRECTORY_SEPARATOR.'first-read', $first);
+            $this->assertFileAppears(
+                $directory.DIRECTORY_SEPARATOR.'first-read',
+                $first,
+                'The first payment worker did not reach the balance check.'
+            );
 
             $second = $this->startWorker('second', $directory, $order->id, $cashiers[1]->id);
+            $this->assertFileAppears(
+                $directory.DIRECTORY_SEPARATOR.'second-transaction',
+                $second,
+                'The second payment worker did not begin its transaction.'
+            );
             $secondReadBeforeRelease = $this->waitForFile(
                 $directory.DIRECTORY_SEPARATOR.'second-read',
                 2,
@@ -64,7 +73,7 @@ class ConcurrentPaymentTest extends TestCase
                 }
             }
 
-            foreach (['first-read', 'second-read', 'release-first'] as $file) {
+            foreach (['first-read', 'second-read', 'second-transaction', 'release-first'] as $file) {
                 $path = $directory.DIRECTORY_SEPARATOR.$file;
                 if (file_exists($path)) {
                     unlink($path);
@@ -98,6 +107,15 @@ $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $role = getenv('PAYMENT_TEST_ROLE');
 $directory = getenv('PAYMENT_TEST_DIRECTORY');
 $releaseFile = $directory.DIRECTORY_SEPARATOR.'release-first';
+
+Illuminate\Support\Facades\Event::listen(
+    Illuminate\Database\Events\TransactionBeginning::class,
+    static function () use ($role, $directory): void {
+        if ($role === 'second') {
+            file_put_contents($directory.DIRECTORY_SEPARATOR.'second-transaction', 'started');
+        }
+    }
+);
 
 Illuminate\Support\Facades\DB::listen(function (Illuminate\Database\Events\QueryExecuted $query) use ($role, $directory, $releaseFile): void {
     $sql = strtolower($query->sql);
@@ -145,11 +163,11 @@ PHP;
         return $worker;
     }
 
-    private function assertFileAppears(string $path, Process $worker): void
+    private function assertFileAppears(string $path, Process $worker, string $message): void
     {
         $this->assertTrue(
             $this->waitForFile($path, 20, $worker),
-            'The first payment worker did not reach the balance check. '.$worker->getErrorOutput()
+            $message.' '.$worker->getErrorOutput()
         );
     }
 

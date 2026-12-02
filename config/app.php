@@ -59,6 +59,10 @@ return [
         explode(',', env('TRUSTED_PROXIES', ''))
     ))),
 
+    'igv_rate' => 0.18,
+
+    'prices_include_igv' => (bool) env('PRICES_INCLUDE_IGV', true),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

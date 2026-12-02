@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Recipe;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Tests\TestCase;
 
 class RecipeCostReportTest extends TestCase
@@ -34,16 +35,27 @@ class RecipeCostReportTest extends TestCase
             'unit' => 'ml',
         ]);
 
+        Config::set('app.prices_include_igv', true);
+
         $this->actingAs($cashier)
             ->get(route('admin.recipes.cost-report'))
             ->assertOk()
             ->assertSee('Pan')
+            ->assertSee('S/ 25.42')
             ->assertSee('S/ 10.00')
-            ->assertSee('S/ 20.00')
-            ->assertSee('66.67%')
+            ->assertSee('S/ 15.42')
+            ->assertSee('60.67%')
             ->assertSee('Bebida')
             ->assertSee('No valorizado')
             ->assertSee('Leche');
+
+        Config::set('app.prices_include_igv', false);
+
+        $this->actingAs($cashier)
+            ->get(route('admin.recipes.cost-report'))
+            ->assertOk()
+            ->assertSee('S/ 30.00')
+            ->assertSee('66.67%');
     }
 
     public function test_cost_report_is_not_available_to_kitchen_roles(): void

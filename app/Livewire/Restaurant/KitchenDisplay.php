@@ -46,16 +46,7 @@ class KitchenDisplay extends Component
                 ]);
             }
 
-            $statuses = $order->items()->where('status', '!=', 'cancelled')->pluck('status');
-
-            if ($statuses->every(fn (string $status): bool => $status === 'ready')) {
-                $order->status = 'ready';
-            } elseif ($statuses->contains('preparing')) {
-                $order->status = 'preparing';
-            } else {
-                $order->status = 'pending';
-            }
-
+            $order->status = Order::statusForItemStatuses($order->items()->pluck('status'));
             $order->save();
         });
     }

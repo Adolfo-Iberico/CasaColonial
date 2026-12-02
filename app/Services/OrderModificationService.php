@@ -86,7 +86,7 @@ class OrderModificationService
             $order->update([
                 'total' => number_format($totalCents / 100, 2, '.', ''),
                 'nombre_plato' => $this->itemsDescription($activeItems),
-                'status' => $this->statusFor($activeItems),
+                'status' => Order::statusForItemStatuses($activeItems->pluck('status')),
             ]);
 
             return $order->fresh(['items', 'payments']);
@@ -162,7 +162,7 @@ class OrderModificationService
                     'cancellation_reason' => $reason,
                 ];
             } elseif ($order->status !== 'served') {
-                $changes['status'] = $this->statusFor($activeItems);
+                $changes['status'] = Order::statusForItemStatuses($activeItems->pluck('status'));
             }
 
             $order->update($changes);
@@ -177,6 +177,12 @@ class OrderModificationService
             $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $this->ensureOpenAndUnpaid($order);
             $this->ensureNotServed($order);
+
+            if ($order->items()->where('status', 'served')->exists()) {
+                throw ValidationException::withMessages([
+                    'order' => 'No se puede anular una comanda con productos ya entregados.',
+                ]);
+            }
 
             if (! $user->hasPermission('orders.cancel')) {
                 throw new AuthorizationException;
@@ -212,6 +218,66 @@ class OrderModificationService
             ]);
 
             return $order->fresh(['items', 'payments']);
+        });
+    }
+
+    public function markItemServed(Order $order, OrderItem $item): Order
+    {
+        return DB::transaction(function () use ($order, $item): Order {
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (in_array($order->status, Order::CLOSED_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'item' => 'Esta comanda ya está cerrada.',
+                ]);
+            }
+
+            $item = OrderItem::query()
+                ->where('order_id', $order->id)
+                ->whereKey($item->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($item->status !== 'ready') {
+                throw ValidationException::withMessages([
+                    'item' => 'Solo se pueden entregar productos que estén listos.',
+                ]);
+            }
+
+            $item->update(['status' => 'served']);
+
+            return $this->syncOrderStatusFromItems($order);
+        });
+    }
+
+    public function markReadyItemsServed(Order $order): Order
+    {
+        return DB::transaction(function () use ($order): Order {
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($order->status !== 'ready') {
+                throw ValidationException::withMessages([
+                    'order' => 'Solo se pueden entregar los productos listos.',
+                ]);
+            }
+
+            $items = $order->items()
+                ->where('status', 'ready')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'order' => 'No hay productos listos pendientes de entrega.',
+                ]);
+            }
+
+            foreach ($items as $item) {
+                $item->update(['status' => 'served']);
+            }
+
+            return $this->syncOrderStatusFromItems($order);
         });
     }
 
@@ -308,14 +374,16 @@ class OrderModificationService
         );
     }
 
-    private function statusFor(Collection $items): string
+    private function syncOrderStatusFromItems(Order $order): Order
     {
-        if ($items->every(fn (OrderItem $item): bool => $item->status === 'ready')) {
-            return 'ready';
+        $status = Order::statusForItemStatuses($order->items()->pluck('status'));
+
+        if ($status === 'served' && $order->isPaid()) {
+            $status = 'completed';
         }
 
-        return $items->contains(fn (OrderItem $item): bool => $item->status === 'preparing')
-            ? 'preparing'
-            : 'pending';
+        $order->update(['status' => $status]);
+
+        return $order->fresh(['items', 'payments']);
     }
 }

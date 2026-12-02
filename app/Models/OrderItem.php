@@ -46,6 +46,7 @@ class OrderItem extends Model
             'pending' => 'Pendiente',
             'preparing' => 'En preparación',
             'ready' => 'Listo',
+            'served' => 'Entregado',
             'cancelled' => 'Anulado',
             default => 'Sin estado',
         };

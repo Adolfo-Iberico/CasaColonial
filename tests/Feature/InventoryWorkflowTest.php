@@ -143,14 +143,14 @@ class InventoryWorkflowTest extends TestCase
         $this->assertEquals(1.0, (float) $ingredient->fresh()->stock_quantity);
         $this->assertEquals(100.0, (float) $ingredient->fresh()->average_unit_cost);
         $this->assertDatabaseHas('stock_movements', [
-            'type' => 'purchase',
-            'reference_type' => 'buy_detail',
-            'reference_id' => $detail->id,
+            'type' => 'purchase_revaluation',
+            'reference_type' => 'buy',
+            'reference_id' => $buy->id,
             'unit_cost' => '100.0000',
         ]);
     }
 
-    public function test_purchase_recoverability_cannot_change_after_a_later_outflow(): void
+    public function test_purchase_recoverability_revalues_remaining_stock_without_rewriting_history(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
         $buy = $this->createBuy($admin);
@@ -168,6 +168,24 @@ class InventoryWorkflowTest extends TestCase
         $inventory->receivePurchaseDetail($detail, $admin);
         $inventory->recordWaste($ingredient, '0.5', 'kg', $admin, 'Merma posterior');
 
+        $laterBuy = Buy::create([
+            'user_id' => $admin->id,
+            'supplier_id' => $buy->supplier_id,
+            'total' => '118.00',
+            'date' => '2025-01-02',
+            'igv_recuperable' => false,
+        ]);
+        $laterDetail = BuyDetails::create([
+            'buy_id' => $laterBuy->id,
+            'ingredient_id' => $ingredient->id,
+            'name' => 'Harina',
+            'cantidad' => '1',
+            'unit' => 'kg',
+            'precio_unitario' => '118.00',
+            'subtotal' => '118.00',
+        ]);
+        $inventory->receivePurchaseDetail($laterDetail, $admin);
+
         $this->actingAs($admin)
             ->put(route('admin.compra.update', $buy), [
                 'user_id' => $admin->id,
@@ -176,11 +194,24 @@ class InventoryWorkflowTest extends TestCase
                 'date' => $buy->date,
                 'igv_recuperable' => '1',
             ])
-            ->assertSessionHasErrors('igv_recuperable');
+            ->assertRedirect(route('admin.compra.index'));
 
-        $this->assertFalse($buy->fresh()->igv_recuperable);
-        $this->assertEquals(0.5, (float) $ingredient->fresh()->stock_quantity);
-        $this->assertEquals(118.0, (float) $ingredient->fresh()->average_unit_cost);
+        $this->assertTrue($buy->fresh()->igv_recuperable);
+        $this->assertEquals(1.5, (float) $ingredient->fresh()->stock_quantity);
+        $this->assertEquals(112.0, (float) $ingredient->fresh()->average_unit_cost);
+        $this->assertDatabaseHas('stock_movements', [
+            'type' => 'waste',
+            'unit_cost' => '118.0000',
+            'notes' => 'Merma posterior',
+        ]);
+        $this->assertDatabaseHas('stock_movements', [
+            'type' => 'purchase_revaluation',
+            'quantity' => '0.000',
+            'unit_cost' => '112.0000',
+            'reference_type' => 'buy',
+            'reference_id' => $buy->id,
+            'notes' => 'Revalorización de compra #'.$buy->id.': IGV no recuperable a recuperable; stock afectado 0.500 kg; valor ajustado S/ -9.00.',
+        ]);
     }
 
     public function test_sales_consume_recipe_units_allow_negative_stock_and_show_a_warning(): void

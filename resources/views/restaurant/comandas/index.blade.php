@@ -161,7 +161,7 @@
                                     </li>
                                     @if (
                                         auth()->user()->hasPermission('comandas.update')
-                                        && $item->status !== 'cancelled'
+                                        && ! in_array($item->status, ['cancelled', 'served'], true)
                                         && $order->payments->isEmpty()
                                         && ! in_array($order->status, \App\Models\Order::CLOSED_STATUSES, true)
                                         && $order->status !== 'served'
@@ -186,6 +186,20 @@
                                             Anulado: {{ $item->cancellation_reason }}
                                         </li>
                                     @endif
+                                    @if (
+                                        $item->status === 'ready'
+                                        && auth()->user()->hasPermission('comandas.update')
+                                        && ! in_array($order->status, \App\Models\Order::CLOSED_STATUSES, true)
+                                    )
+                                        <li class="pl-4">
+                                            <form action="{{ route('comandas.orders.items.served', [$order, $item]) }}" method="POST">
+                                                @csrf
+                                                <button class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-500">
+                                                    Entregar {{ $item->product_name }}
+                                                </button>
+                                            </form>
+                                        </li>
+                                    @endif
                                 @endforeach
                             </ul>
                             @if (auth()->user()->hasPermission('dashboard.financials'))
@@ -196,7 +210,7 @@
                             @if ($order->status === 'ready' && auth()->user()->hasPermission('comandas.update'))
                                 <form action="{{ route('comandas.orders.served', $order) }}" method="POST" class="mt-4">
                                     @csrf
-                                    <button class="w-full rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-500">Marcar entregada</button>
+                                    <button class="w-full rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-500">Entregar todos los productos listos</button>
                                 </form>
                             @endif
                             @if (
@@ -232,6 +246,7 @@
                                 && $order->payments->isEmpty()
                                 && ! in_array($order->status, \App\Models\Order::CLOSED_STATUSES, true)
                                 && $order->status !== 'served'
+                                && $order->items->doesntContain(fn ($item) => $item->status === 'served')
                             )
                                 <form action="{{ route('comandas.orders.cancel', $order) }}" method="POST" class="mt-4 flex flex-wrap gap-2 border-t border-zinc-800 pt-4">
                                     @csrf

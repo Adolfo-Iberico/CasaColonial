@@ -59,13 +59,17 @@ class RecipeController extends Controller
 
             $costKnown = $unknownIngredients === [];
             $price = (float) $product->price;
-            $margin = $costKnown ? $price - $cost : null;
+            $netSalePrice = config('app.prices_include_igv', true)
+                ? $price / (1 + (float) config('app.igv_rate', 0.18))
+                : $price;
+            $margin = $costKnown ? $netSalePrice - $cost : null;
 
             return [
                 'product' => $product,
+                'net_sale_price' => round($netSalePrice, 2),
                 'recipe_cost' => $costKnown ? round($cost, 2) : null,
                 'gross_margin' => $margin === null ? null : round($margin, 2),
-                'margin_percent' => $margin !== null && $price > 0 ? round($margin / $price * 100, 2) : null,
+                'margin_percent' => $margin !== null && $netSalePrice > 0 ? round($margin / $netSalePrice * 100, 2) : null,
                 'unknown_ingredients' => array_values(array_unique($unknownIngredients)),
             ];
         });

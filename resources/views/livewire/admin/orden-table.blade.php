@@ -95,6 +95,7 @@
                                     auth()->user()->hasPermission('orders.delete')
                                     && ! in_array($order->status, \App\Models\Order::CLOSED_STATUSES, true)
                                     && $order->status !== 'served'
+                                    && $order->items->doesntContain(fn ($item) => $item->status === 'served')
                                     && $order->payments->isEmpty()
                                 )
                                     <button onclick="confirmCancel({{ $order->id }})"

@@ -43,6 +43,8 @@ Route::middleware(['auth', 'permission:comandas.view'])->prefix('comandas')->nam
         ->middleware('permission:comandas.create')->name('orders.items.store');
     Route::post('/orders/{order}/items/{item}/cancel', [ComandaController::class, 'cancelItem'])
         ->middleware('permission:comandas.update')->name('orders.items.cancel');
+    Route::post('/orders/{order}/items/{item}/served', [ComandaController::class, 'markItemServed'])
+        ->middleware('permission:comandas.update')->name('orders.items.served');
     Route::post('/orders/{order}/cancel', [ComandaController::class, 'cancel'])
         ->middleware('permission:orders.cancel')->name('orders.cancel');
     Route::post('/orders/{order}/served', [ComandaController::class, 'markServed'])

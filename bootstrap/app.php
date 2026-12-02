@@ -15,11 +15,6 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([CreateAdminUser::class])
     ->withMiddleware(function (Middleware $middleware) {
-        $trustedProxies = config('app.trusted_proxies');
-        if ($trustedProxies !== []) {
-            $middleware->trustProxies(at: $trustedProxies);
-        }
-
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
             'permission' => EnsureUserHasPermission::class,

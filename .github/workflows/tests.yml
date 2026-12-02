@@ -65,7 +65,7 @@ jobs:
           php-version: ${{ matrix.php-version }}
           extensions: mbstring, pdo_mysql, pdo_sqlite
           tools: composer:v2
-          coverage: xdebug
+          coverage: none
 
       - name: Setup Node
         uses: actions/setup-node@v4
